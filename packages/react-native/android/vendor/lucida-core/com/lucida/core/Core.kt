@@ -35,6 +35,8 @@ data class CoreConfig(
     val log: (String) -> Unit = { System.err.println("[lucida] $it") },
 )
 
+private const val DEVICE_KEY = "lc_device_id"
+
 /** Platform-agnostic client: identity, sessions, consent gating, super props, groups, queue. */
 class Core(val cfg: CoreConfig) {
     val clock = cfg.clock
@@ -69,6 +71,14 @@ class Core(val cfg: CoreConfig) {
     val groups get() = groupState.all()
     val isOptedOut get() = !consent.has("analytics")
 
+    /**
+     * Stable per-install id stamped as `$device_id` (unique devices, device-bucketed flags). Consent-gated
+     * storage; survives [reset] (it names the device, not the user) unless `resetDeviceId` is passed.
+     */
+    val deviceId: String
+        @Synchronized get() = gated.get(DEVICE_KEY)?.takeIf { it.isNotEmpty() }
+            ?: uuidv7(clock.nowMs()).also { gated.set(DEVICE_KEY, it) }
+
     fun debugLog(msg: String) {
         if (debug) cfg.log(msg)
     }
@@ -101,6 +111,7 @@ class Core(val cfg: CoreConfig) {
                 LinkedHashMap(
                     (enricher?.invoke(event) ?: emptyMap()) + props.all() + properties + mapOf(
                         "\$session_id" to session.touch(), "\$window_id" to session.windowId,
+                        "\$device_id" to deviceId,
                         "\$lib" to cfg.libName, "\$lib_version" to cfg.libVersion,
                     ),
                 ).also {
@@ -136,7 +147,8 @@ class Core(val cfg: CoreConfig) {
         return capture("\$set", emptyMap(), set, setOnce)
     }
 
-    fun reset() {
+    fun reset(resetDeviceId: Boolean = false) {
+        if (resetDeviceId) gated.remove(DEVICE_KEY)
         identity.reset()
         props.clear()
         groupState.clear()

@@ -7,8 +7,10 @@ import { attachReplayUrl } from "./support.js";
 
 export { resolveReplay, urlAllowed, lucidaRecords, policyMatches } from "./config.js";
 export { pagePrivacy, urlRules } from "./urlrules.js";
+export { maskSelectors } from "./masktext.js";
+export type { MaskSelectors } from "./masktext.js";
 export type { PagePrivacy, UrlPrivacyRule } from "./urlrules.js";
-export { fnv1a32, sampled } from "./groups.js";
+export { fnv1a32, sampled, watchGroups } from "./groups.js";
 export type { TriggerGroup, TriggerState } from "./groups.js";
 export type { RecordingStatus, StartReason } from "./status.js";
 export type { AssetCapture } from "./assets.js";

@@ -4,13 +4,14 @@ import { privatizeUrl } from "../url-privacy.js";
 import { createChunker } from "./chunker.js";
 import { urlAllowed } from "./config.js";
 import type { ResolvedReplay } from "./config.js";
-import { textMasker } from "./masktext.js";
+import { maskSelectors, textMasker } from "./masktext.js";
 import type { TextMasker } from "./masktext.js";
 import { markFixed } from "./fixedmark.js";
 import { pagePrivacy, urlRules } from "./urlrules.js";
 import { guardIframeMessages, inIframe, mayPostToParent } from "./iframes.js";
 import { keyCounter } from "./keycount.js";
 import { pageHeightEmitter } from "./pageheight.js";
+import { jsonLdCapture } from "./jsonld.js";
 import { createRing } from "./ring.js";
 import { assetScrubber, resolveAssets } from "./assets.js";
 import { maskedCanvasSampler } from "./canvas.js";
@@ -132,9 +133,10 @@ export function startRecorder(host: Host, cfg: ResolvedReplay, status: ReplaySta
   let blockSel = "";
   let masker: TextMasker | undefined;
   const applyPage = (): void => {
-    maskSel = ["[data-lc-mask]", ...cfg.mask_selectors, ...page.mask].join(",");
-    blockSel = ["[data-lc-block]", ...cfg.block_selectors, ...page.block].join(",");
-    masker = cfg.mask_all_text || page.maskAllText ? textMasker(maskSel, ["[data-lc-unmask]", ...cfg.unmask_selectors].join(",")) : undefined;
+    const sel = maskSelectors(cfg, page);
+    maskSel = sel.mask.join(",");
+    blockSel = sel.block.join(",");
+    masker = sel.maskAllText ? textMasker(maskSel, sel.unmask.join(",")) : undefined;
   };
   applyPage();
 
@@ -209,6 +211,16 @@ export function startRecorder(host: Host, cfg: ResolvedReplay, status: ReplaySta
     }
   };
   const ctxUndo: Array<() => void> = [];
+  const jsonLd =
+    cfg.captureJsonLd && !mute
+      ? jsonLdCapture({
+          emit: (p) => custom("$json_ld", p),
+          sessionId: () => core.sessionId,
+          url: () => (maskUrl ? maskUrl(location.href) : location.href),
+          textMasked: () => cfg.mask_all_text || page.maskAllText,
+          skipSelector: () => [maskSel, blockSel].filter(Boolean).join(","),
+        })
+      : undefined;
   if (!mute) {
     const textMasked = (): boolean => cfg.mask_all_text || page.maskAllText;
     if (cfg.console) ctxUndo.push(captureConsole((e) => custom("console", e), textMasked));
@@ -244,6 +256,7 @@ export function startRecorder(host: Host, cfg: ResolvedReplay, status: ReplaySta
       });
     }
     height.reset();
+    jsonLd?.scan();
     sync();
   };
   const rr = (): (() => void) | undefined =>
@@ -370,7 +383,11 @@ export function startRecorder(host: Host, cfg: ResolvedReplay, status: ReplaySta
   routeUndo.push(() => (window.removeEventListener("popstate", onRoute), window.removeEventListener("hashchange", onRoute)));
 
   host.onCapture((e) => {
-    if (e.event === "$pageview") checkUrl();
+    if (e.event === "$pageview") {
+      checkUrl();
+      // SPA navigation: the new route renders its structured data after the URL changes
+      if (jsonLd) setTimeout(() => !paused && !stopped && stopRrweb && jsonLd.scan(), 500);
+    }
     const marker = MARKERS[e.event];
     if (!marker || paused || stopped || !stopRrweb) return;
     try {

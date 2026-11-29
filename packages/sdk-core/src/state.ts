@@ -76,3 +76,44 @@ export class Groups {
     this.storage.remove("lc_groups");
   }
 }
+
+/**
+ * Super properties for the current session only: stored with the session id they belong to, so a rotated (or reset)
+ * session reads none. Merged into events after the persistent super properties.
+ */
+export class SessionProps {
+  private sid = "";
+  private p: Props = {};
+
+  constructor(
+    private readonly storage: Storage,
+    private readonly key = "lc_session_props",
+  ) {
+    const s = load<{ sid?: string; p?: Props }>(storage, key);
+    if (s?.sid && s.p) [this.sid, this.p] = [s.sid, s.p];
+  }
+
+  /** The properties of session `sid`; anything kept for an earlier session is dropped. */
+  all(sid: string): Props {
+    if (sid !== this.sid) this.clear(sid);
+    return { ...this.p };
+  }
+
+  register(sid: string, props: Props): void {
+    this.all(sid);
+    Object.assign(this.p, props);
+    this.storage.set(this.key, JSON.stringify({ sid, p: this.p }));
+  }
+
+  unregister(sid: string, key: string): void {
+    this.all(sid);
+    delete this.p[key];
+    this.storage.set(this.key, JSON.stringify({ sid, p: this.p }));
+  }
+
+  clear(sid = ""): void {
+    const had = Object.keys(this.p).length > 0;
+    [this.sid, this.p] = [sid, {}];
+    if (had) this.storage.remove(this.key);
+  }
+}

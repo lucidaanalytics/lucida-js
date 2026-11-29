@@ -1,3 +1,4 @@
+import { uuidv7 } from "@lucida-analytics/sdk-core";
 import type { Host } from "../types.js";
 import { engagementTimer } from "./engagement.js";
 import { hasPageviewRules, pageviewSnapshot, snapshotWait } from "./snapshot-props.js";
@@ -88,12 +89,15 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
   let scroll = scrollTracker(root);
   const engaged = engagementTimer();
   let leftUrl: string | undefined;
+  // `$pageview_id` names the current pageview on it and on every later event; `$prev_pageview_id` links the next one back.
+  let pageviewId: string | undefined;
+  host.eventExtras.push(() => (pageviewId ? { $pageview_id: pageviewId } : {}));
 
   const leave = (): void => {
     if (!leaves || leftUrl === url) return;
     leftUrl = url;
     const { pct, px } = scroll.read();
-    host.client.capture("$pageleave", { $current_url: url, $scroll_depth: pct, $scroll_depth_px: px, $engagement_time_ms: engaged.read() });
+    host.client.capture("$pageleave", { ...(pageviewId ? { $prev_pageview_id: pageviewId } : {}), $current_url: url, $scroll_depth: pct, $scroll_depth_px: px, $engagement_time_ms: engaged.read() });
   };
 
   // A pageview the consent gate would drop is re-fired (for the current URL) once analytics is granted.
@@ -117,7 +121,15 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
       }
       return;
     }
-    host.client.capture("$pageview", { ...pageviewSnapshot(host), ...(referrer === undefined ? {} : { $referrer: referrer }), ...extra });
+    const prev = pageviewId;
+    pageviewId = uuidv7();
+    host.client.capture("$pageview", {
+      ...pageviewSnapshot(host),
+      ...(referrer === undefined ? {} : { $referrer: referrer }),
+      ...extra,
+      $pageview_id: pageviewId,
+      ...(prev ? { $prev_pageview_id: prev } : {}),
+    });
   };
 
   // Routers set document.title right after pushState in the same task: the pageview is captured once that task's

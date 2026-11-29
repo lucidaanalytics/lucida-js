@@ -84,12 +84,13 @@ class SessionManager(
 ) {
     val windowId = uuidv7(System.currentTimeMillis())
 
-    @Synchronized fun touch(): String {
+    /** Records activity and returns the session id, rotating when idle or too old (`force`: always, for `startSession()`). */
+    @Synchronized fun touch(force: Boolean = false): String {
         val t = clock.nowMs()
         val s = load(store, "lc_session")
         val last = (s?.get("last") as? Number)?.toLong()
         val start = (s?.get("start") as? Number)?.toLong()
-        val fresh = s == null || last == null || start == null || t - last > idleMs || t - start > maxMs
+        val fresh = force || s == null || last == null || start == null || t - last > idleMs || t - start > maxMs
         val id = if (fresh) uuidv7(t) else s!!["id"] as String
         store.set("lc_session", Json.encode(mapOf("id" to id, "start" to (if (fresh) t else start), "last" to t)))
         return id

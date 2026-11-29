@@ -1,0 +1,52 @@
+{
+  "name": "@lucida-analytics/electron",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Lucida analytics and feature flags for Electron apps: one main-process client, a sandbox-safe preload bridge, a renderer client with optional DOM autocapture, utility processes and app lifecycle events.",
+  "keywords": ["electron", "desktop", "analytics", "feature-flags", "lucida"],
+  "repository": { "type": "git", "url": "git+https://github.com/lucidaanalytics/lucida-js.git", "directory": "packages/electron" },
+  "homepage": "https://lucidace.com/help/install-electron",
+  "bugs": "https://github.com/lucidaanalytics/lucida-js/issues",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./main": "./src/index.ts",
+    "./preload": "./src/preload.ts",
+    "./renderer": "./src/renderer.ts",
+    "./utility": "./src/utility.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "require": "./dist/index.cjs" },
+      "./main": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "require": "./dist/index.cjs" },
+      "./preload": { "types": "./dist/preload.d.ts", "import": "./dist/preload.js", "require": "./dist/preload.cjs" },
+      "./renderer": { "types": "./dist/renderer.d.ts", "import": "./dist/renderer.js", "require": "./dist/renderer.cjs" },
+      "./utility": { "types": "./dist/utility.d.ts", "import": "./dist/utility.js", "require": "./dist/utility.cjs" },
+      "./package.json": "./package.json"
+    }
+  },
+  "files": ["dist"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lucida-analytics/browser": "workspace:*",
+    "@lucida-analytics/node": "workspace:*",
+    "@lucida-analytics/sdk-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "jsdom": "^26.1.0",
+    "tsup": "^8.5.0"
+  }
+}

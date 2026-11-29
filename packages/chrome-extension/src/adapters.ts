@@ -50,12 +50,6 @@ export function fetchTransport(fetchImpl: typeof fetch): Transport {
   };
 }
 
-/** Drops caller-supplied `$lc_*` keys: they are reserved for the gateway and never sent by the client. */
-export function stripReserved(props: Props | undefined): Props {
-  const out: Props = {};
-  if (props) for (const [k, v] of Object.entries(props)) if (!k.startsWith("$lc_")) out[k] = v;
-  return out;
-}
 
 const OS: Record<string, string> = { mac: "Mac OS X", win: "Windows", linux: "Linux", cros: "Chrome OS", android: "Android", openbsd: "OpenBSD", fuchsia: "Fuchsia" };
 export const osName = (os: string | undefined): string | undefined => (os ? (OS[os] ?? os) : undefined);

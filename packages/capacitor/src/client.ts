@@ -1,8 +1,7 @@
-import { Core, flagEventProps, offlineTransport } from "@lucida-analytics/sdk-core";
+import { Core, createRemoteFlags, flagEventProps, offlineTransport, stripReserved } from "@lucida-analytics/sdk-core";
 import type { ConsentMode, ConsentState, FlagValue, Props, Storage, Transport } from "@lucida-analytics/sdk-core";
-import { appLifecycle, capacitorBridge, fetchTransport, memoryStorage, preferencesStorage, stripReserved } from "./adapters.js";
+import { appLifecycle, capacitorBridge, fetchTransport, memoryStorage, preferencesStorage } from "./adapters.js";
 import type { AppPluginLike, PreferencesLike } from "./adapters.js";
-import { createFlags } from "./flags.js";
 
 export const LIB = "lucida-capacitor";
 export const LIB_VERSION = "0.1.2";
@@ -105,7 +104,7 @@ export async function createClient(apiKey: string, config: CapacitorConfig = {})
     log,
   });
 
-  const flags = createFlags({ core, fetch: fetchImpl, apiHost, apiKey, appVersion: config.appVersion });
+  const flags = createRemoteFlags({ core, fetch: fetchImpl, apiHost, apiKey, appVersion: config.appVersion });
   flagValues = flags.all;
   const reloadOnConsent = (): void => {
     if (config.preloadFlags !== false) void flags.reload();

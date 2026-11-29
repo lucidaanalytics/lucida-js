@@ -5,6 +5,7 @@ import { clickIdTracker } from "./clickids.js";
 import { captureCspViolations, cspHint } from "./csp.js";
 import { isExtensionPage, withRewrite } from "./delivery.js";
 import { connectDevtools } from "./devtools-hook.js";
+import { withDefaults } from "./defaults.js";
 import { applyConsent } from "./consent/record.js";
 import { campaignKey, enrich, referralCode, referralOptions } from "./env.js";
 import { exposeGlobal } from "./global.js";
@@ -26,8 +27,9 @@ export const DEFAULT_HOST = "https://capture.lucidace.com";
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype;
 
 /** Build a client from the shared core plus the given modules (pass none for the smallest bundle). */
-export function createClient(apiKey: string, config: BrowserConfig = {}, modules: Module[] = []): Client {
+export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, modules: Module[] = []): Client {
   if (typeof window === "undefined" || typeof navigator === "undefined") return noopClient(); // server: nothing to track, nothing to throw
+  const config = withDefaults(pageConfig);
   let debugOn = !!config.debug || (typeof location !== "undefined" && /[?&]__(lc|lucida)_debug=(1|true)/.test(location.search));
   const log = (...a: unknown[]): void => {
     if (debugOn) console.debug("[lucida]", ...a);
@@ -85,6 +87,8 @@ export function createClient(apiKey: string, config: BrowserConfig = {}, modules
     storage: debounced ?? raw,
     ...(config.consentPersistence && !disabled ? { consentStorage: createStorage(mode(config.consentPersistence), apiKey, config.cookie) } : {}),
     persistProperty: (k) => !live.persistedProperties || live.persistedProperties.includes(k),
+    ...(!disabled && persistence !== "memory" && persistence !== "none" ? { sessionStorage: createStorage("sessionStorage", apiKey) } : {}),
+    ...(config.deviceIdProvider ? { deviceIdProvider: config.deviceIdProvider } : {}),
     ...(persistence === "none" ? { cookieless: true } : {}),
     library: { name: LIB, version: LIB_VERSION },
     consent: {
@@ -200,6 +204,10 @@ export function createClient(apiKey: string, config: BrowserConfig = {}, modules
   };
 
   let cfg: Promise<RemoteConfig | null> | undefined;
+  const applyRemote = (r: RemoteConfig): void => {
+    core.applyRemote(r);
+    if (live.personProfiles === undefined) person.adopt(r.person_profiles); // the project mode is the default
+  };
   const host: Host = {
     core,
     client: undefined as unknown as Client, // set below, before modules run
@@ -222,7 +230,7 @@ export function createClient(apiKey: string, config: BrowserConfig = {}, modules
             .then((r) => (r.ok ? (r.json() as Promise<RemoteConfig>) : null))
             // the session definition (N-ANA-6) applies as soon as the config arrives
             .then((r) => {
-              if (r) core.applyRemote(r);
+              if (r) applyRemote(r);
               return r;
             })
             .then(resolve, () => resolve(null));
@@ -247,7 +255,7 @@ export function createClient(apiKey: string, config: BrowserConfig = {}, modules
       const timer = setTimeout(() => (core.resolveConsent("opt_in"), done()), GEO_WAIT_MS);
       void early.then((r) => {
         clearTimeout(timer);
-        if (r) core.applyRemote(r);
+        if (r) applyRemote(r);
         else if (outage) core.resolveConsent("opt_in");
         else core.applyRemote({});
         done();
@@ -307,6 +315,20 @@ export function createClient(apiKey: string, config: BrowserConfig = {}, modules
     getSessionId: () => core.sessionId,
     onSessionId: (cb) => core.onSessionId((id) => cb(id)),
     getProperty: (k) => core.getProperty(k),
+    registerForSession: (p) => core.registerForSession(p),
+    unregisterForSession: (k) => core.unregisterForSession(k),
+    getSessionProperty: (k) => core.getSessionProperty(k),
+    getGroups: () => core.groups ?? {},
+    resetGroups: () => core.resetGroups(),
+    clearConsent: () => core.clearConsent(),
+    onEvent: (cb) =>
+      core.onCaptured((e) => {
+        try {
+          cb(e);
+        } catch (err) {
+          log("onEvent listener threw", err); // a page listener never breaks capture
+        }
+      }),
     hasOptedOut: () => core.consentStatus() === "denied",
     hasOptedIn: () => core.consentStatus() === "granted",
     onConsent: (cb) => {

@@ -1,3 +1,4 @@
+import type { Props, WireEvent } from "@lucida-analytics/sdk-core";
 import type { CookieOptions } from "./storage.js";
 
 /**
@@ -56,6 +57,13 @@ export interface DeliveryConfig {
   captureCspViolations?: boolean | { maxPerPage?: number };
 }
 
+export interface InitConfig {
+  /** Pin the SDK defaults of a release date (`"2026-11-29"`): newer default changes do not apply until you move the date. */
+  defaults?: string;
+  /** Supplies the stable `$device_id` when none is stored (receives the anonymous id); a non-string or empty result uses the built-in id. */
+  deviceIdProvider?: (anonId: string) => string;
+}
+
 export interface AutocaptureConfig {
   /** Capture element text (default true). Text of form controls is never captured. */
   captureText?: boolean;
@@ -101,6 +109,13 @@ export interface AutocaptureConfig {
   rageClicks?: false | FrustrationConfig;
   /** Dead-click hint (`$deadclick_hint`): waitMs of DOM silence after a click on a non-interactive element (default 700). false = off. */
   deadClicks?: false | { waitMs?: number; ignoreSelectors?: string[] };
+  /**
+   * `$dead_swipe` on touch screens: a swipe longer than `thresholdPx` (30) after which nothing scrolled or changed within
+   * the dead-click wait; at most `maxPerPage` (10) per page load. Off unless set (or `defaults` from 2026-11-29).
+   */
+  deadSwipes?: false | { thresholdPx?: number; maxPerPage?: number; waitMs?: number };
+  /** Capture clicks made while Ctrl, Cmd, Shift or Alt is held (default true); false skips them. */
+  modifierClicks?: boolean;
 }
 
 export interface FrustrationConfig {
@@ -117,4 +132,21 @@ export interface FrustrationConfig {
    */
   suppressSteppers?: boolean;
   stepperSelectors?: string[];
+}
+
+/** Client methods for session-scoped properties, groups, consent reset and event listeners (part of `Client`). */
+export interface ClientExtras {
+  /** Super properties for this session only: dropped when the session rotates (idle, max length, new campaign) or on reset(). */
+  registerForSession(props: Props): void;
+  unregisterForSession(key: string): void;
+  /** A property registered with `registerForSession` (undefined once the session rotated). */
+  getSessionProperty(key: string): unknown;
+  /** The current group memberships (`group(type, key)`), type -> key; `{}` when none. */
+  getGroups(): Record<string, string>;
+  /** Leave every group and reload flags (group targeting changed). */
+  resetGroups(): void;
+  /** Delete the stored consent decision: back to undecided for the configured mode (show your banner again). */
+  clearConsent(): void;
+  /** Called with every captured event after the consent gate and `beforeSend`; returns the unsubscribe. */
+  onEvent(cb: (event: WireEvent) => void): () => void;
 }

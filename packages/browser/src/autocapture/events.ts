@@ -37,6 +37,10 @@ export function startEventCapture(host: Host, cfg: AutocaptureConfig, enabled: (
 
   const handle = (type: "click" | "change" | "submit") => (ev: Event): void => {
     if (!enabled() || (type !== "click" && !inputsEnabled())) return;
+    if (type === "click" && cfg.modifierClicks === false) {
+      const m = ev as MouseEvent;
+      if (m.ctrlKey || m.metaKey || m.shiftKey || m.altKey) return;
+    }
     const target = ev.target;
     if (!(target instanceof Element) || hidden(target, cfg)) return;
     if (cfg.allowSelectors?.length && !target.closest(cfg.allowSelectors.join(","))) return;

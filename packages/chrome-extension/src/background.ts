@@ -1,9 +1,8 @@
-import { Core, flagEventProps, offlineTransport } from "@lucida-analytics/sdk-core";
+import { Core, createRemoteFlags, flagEventProps, offlineTransport, stripReserved } from "@lucida-analytics/sdk-core";
 import type { ConsentMode, ConsentState, FlagValue, Props, Storage, Transport } from "@lucida-analytics/sdk-core";
-import { browserInfo, extensionStorage, fetchTransport, memoryStorage, osName, stripReserved } from "./adapters.js";
+import { browserInfo, extensionStorage, fetchTransport, memoryStorage, osName } from "./adapters.js";
 import { webExtension } from "./chrome.js";
 import type { ChromeLike, InstalledDetails } from "./chrome.js";
-import { createFlags } from "./flags.js";
 import { isMessage } from "./protocol.js";
 import type { Message, Reply } from "./protocol.js";
 
@@ -175,7 +174,7 @@ async function build(apiKey: string, config: ExtensionConfig, ext: ChromeLike): 
     log,
   });
 
-  const flags = createFlags({ core, fetch: fetchImpl, apiHost, apiKey, appVersion: version });
+  const flags = createRemoteFlags({ core, fetch: fetchImpl, apiHost, apiKey, appVersion: version });
   flagValues = flags.all;
   const uninstall = (): void => {
     const set = ext.runtime.setUninstallURL;

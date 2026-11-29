@@ -84,6 +84,22 @@ describe("react-native client", () => {
     expect(up?.properties.$previous_app_version).toBe("1.0.0");
   });
 
+  it("startSession forces a new session id and endSession makes the next event start fresh", async () => {
+    const { cfg, sent } = setup();
+    const c = await createClient("k", cfg);
+    const sid = (e: string) => sent.find((x) => x.event === e)?.properties.$session_id;
+    c.capture("a");
+    c.capture("b");
+    c.startSession();
+    c.capture("c");
+    c.endSession();
+    c.capture("d");
+    await c.flush();
+    expect(sid("a")).toBe(sid("b"));
+    expect(sid("c")).not.toBe(sid("b"));
+    expect(sid("d")).not.toBe(sid("c"));
+  });
+
   it("maps AppState transitions to $app_backgrounded / $app_opened", async () => {
     const app = fakeAppState();
     const { cfg, sent } = setup({ appState: app });

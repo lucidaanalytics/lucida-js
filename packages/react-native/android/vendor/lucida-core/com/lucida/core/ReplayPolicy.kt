@@ -13,6 +13,8 @@ data class RemoteReplayConfig(
     val maskTextPatterns: List<String> = emptyList(),
     val exposureFields: List<String> = emptyList(),
     val exposureKey: ExposureKey? = null,
+    /** `replay_trigger_groups`: when present, a session records only once one of them matched and sampled it in. */
+    val triggerGroups: List<ReplayTriggerGroup> = emptyList(),
 ) {
     companion object {
         fun parse(json: String): RemoteReplayConfig? {
@@ -31,6 +33,7 @@ data class RemoteReplayConfig(
                 maskTextPatterns = strings("replay_mask_text_patterns").filter { it.length <= 200 }.take(20),
                 exposureFields = strings("replay_exposure_fields"),
                 exposureKey = if (kid != null && n != null && e != null && der != null) ExposureKey(kid, n, e, der) else null,
+                triggerGroups = (o["replay_trigger_groups"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.mapNotNull { ReplayTriggerGroup.parse(it) } ?: emptyList(),
             )
         }
     }

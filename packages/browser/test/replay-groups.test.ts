@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createClient } from "../src/client.js";
-import { fnv1a32, replay, resolveReplay, sampled } from "../src/replay/index.js";
-import type { BrowserConfig, Client } from "../src/index.js";
+import { fnv1a32, replay, resolveReplay, sampled, watchGroups } from "../src/replay/index.js";
+import type { TriggerGroup } from "../src/replay/index.js";
+import type { WireEvent } from "@lucida-analytics/sdk-core";
+import type { BrowserConfig, Client, FlagValue, Host } from "../src/index.js";
 import { fakeTransport } from "./helpers.js";
 import { replayFetch, until } from "./replay-helpers.js";
 
@@ -47,6 +49,39 @@ describe("replay sampling (shared vectors)", () => {
     for (const c of vectors.cases) {
       expect(fnv1a32(`${c.session_id}:${c.key}`), c.session_id).toBe(c.hash);
       expect(sampled(c.session_id, c.key, c.rate), `${c.session_id}/${c.key}`).toBe(c.sampled);
+    }
+  });
+});
+
+const triggerVectors = JSON.parse(readFileSync(resolve(process.env.LUCIDA_TESTDATA ?? resolve(process.cwd(), "../../testdata"), "replay/trigger_groups.json"), "utf8")) as {
+  cases: Array<{
+    name: string;
+    session_id: string;
+    groups: TriggerGroup[];
+    steps: Array<{ screen?: string; event?: string; properties?: Record<string, unknown>; flags?: Record<string, FlagValue> }>;
+    fired: string | null;
+  }>;
+};
+
+describe("replay trigger groups (shared vectors, the mobile SDKs run the same file)", () => {
+  it("matches testdata/replay/trigger_groups.json", () => {
+    for (const c of triggerVectors.cases) {
+      let onEvent: (e: WireEvent) => void = () => undefined;
+      let onFlags: (f: Record<string, FlagValue>) => void = () => undefined;
+      const host = {
+        log: () => undefined,
+        onCapture: (fn: (e: WireEvent) => void) => void (onEvent = fn),
+        flags: { onChange: (fn: (f: Record<string, FlagValue>) => void) => ((onFlags = fn), () => undefined) },
+      } as unknown as Host;
+      let fired: string | null = null;
+      const w = watchGroups(host, c.groups, () => c.session_id, (g) => (fired = g.id));
+      for (const s of c.steps) {
+        if (s.screen !== undefined) w.checkUrl(s.screen);
+        if (s.event !== undefined) onEvent({ event: s.event, properties: s.properties ?? {} } as WireEvent);
+        if (s.flags) onFlags(s.flags);
+      }
+      w.check();
+      expect(fired, c.name).toBe(c.fired);
     }
   });
 });

@@ -1,7 +1,7 @@
 import type { Props } from "@lucida-analytics/sdk-core";
 import type { FrustrationConfig, Host } from "../types.js";
 
-const DEAD_WAIT_MS = 700;
+export const DEAD_WAIT_MS = 700;
 
 interface Pt {
   t: number;
@@ -53,11 +53,10 @@ export function rageHint(ev: MouseEvent, now = Date.now(), cfg: FrustrationConfi
 }
 
 /**
- * A click event is captured synchronously, so "nothing changed afterwards" cannot ride on it. After
- * the click, if no DOM mutation, scroll or text selection happens within `waitMs`, send `$deadclick_hint` with the
- * same selector. Non-interactive targets only: interactive ones usually act through JS we cannot see.
+ * Calls `onQuiet` when no DOM mutation, scroll or text selection happens within `waitMs` (and the page is still
+ * visible). Shared by dead clicks and dead swipes.
  */
-export function watchDeadClick(host: Host, selector: string, waitMs = DEAD_WAIT_MS): void {
+export function watchQuiet(host: Host, waitMs: number, onQuiet: () => void): void {
   if (typeof MutationObserver === "undefined") return;
   let changed = false;
   const mo = new MutationObserver(() => (changed = true));
@@ -72,12 +71,19 @@ export function watchDeadClick(host: Host, selector: string, waitMs = DEAD_WAIT_
   };
   const t = setTimeout(() => {
     stop();
-    if (!changed && document.visibilityState !== "hidden") {
-      host.client.capture("$deadclick_hint", { $selector: selector, $no_mutation_ms: waitMs });
-    }
+    if (!changed && document.visibilityState !== "hidden") onQuiet();
   }, waitMs);
   host.onUnload(() => {
     clearTimeout(t);
     stop();
   });
+}
+
+/**
+ * A click event is captured synchronously, so "nothing changed afterwards" cannot ride on it. After
+ * the click, if no DOM mutation, scroll or text selection happens within `waitMs`, send `$deadclick_hint` with the
+ * same selector. Non-interactive targets only: interactive ones usually act through JS we cannot see.
+ */
+export function watchDeadClick(host: Host, selector: string, waitMs = DEAD_WAIT_MS): void {
+  watchQuiet(host, waitMs, () => host.client.capture("$deadclick_hint", { $selector: selector, $no_mutation_ms: waitMs }));
 }

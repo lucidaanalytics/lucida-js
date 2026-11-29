@@ -36,6 +36,8 @@ class ReplayRecorder(
     private val chunkEvents: Int = 200,
     private val maxPendingChunks: Int = 20,
     private val flagEnabled: (String) -> Boolean = { false },
+    /** Flag values for trigger groups with a flag condition (a variant key, true/false, or null when unknown). */
+    private val flagValue: (String) -> Any? = { null },
 ) {
     private class Chunk(val session: String, val seq: Int, val events: List<Obj>, var tries: Int = 0)
 
@@ -65,6 +67,19 @@ class ReplayRecorder(
     @Volatile var currentScreen = "Unknown"
         private set
 
+    /** Project trigger groups; empty until the remote config loads (or when the project has none). */
+    @Volatile private var triggers = ReplayTriggers(emptyList())
+
+    init {
+        core.onCaptured { e ->
+            val name = e["event"] as? String ?: return@onCaptured
+            @Suppress("UNCHECKED_CAST")
+            val props = e["properties"] as? Obj ?: emptyMap()
+            if (name == "\$screen") (props["\$screen_name"] as? String)?.let { triggers.screen(it) }
+            triggers.event(name, props)
+        }
+    }
+
     /** Manual control: stop() ends recording until start() and drops chunks still waiting for the minimum duration. */
     fun start() {
         running = true
@@ -85,7 +100,15 @@ class ReplayRecorder(
         paused = false
     }
 
-    val isActive: Boolean get() = enabled && sampled() && flagOk()
+    val isActive: Boolean get() = enabled && admitted() && flagOk()
+
+    /** With trigger groups, a matched and sampled-in group replaces the plain sample rate (flag values are read first, unlocked). */
+    private fun admitted(): Boolean {
+        val t = triggers
+        if (t.isEmpty) return sampled()
+        t.flags(t.groups.mapNotNull { it.flagKey }.associateWith { flagValue(it) })
+        return t.decide(core.session.touch()) != null
+    }
 
     private fun flagOk() = options.linkedFlag?.let { flagEnabled(it) } ?: true
 
@@ -108,6 +131,7 @@ class ReplayRecorder(
         val rc = RemoteReplayConfig.parse(r.body) ?: return
         patterns = ReplayMasking.compile(options.maskTextPatterns + rc.maskTextPatterns)
         remote = rc
+        triggers = ReplayTriggers(rc.triggerGroups)
     }
 
     /** P-M17: the local list plus the project's `replay_mask_screens`. */
@@ -160,6 +184,7 @@ class ReplayRecorder(
     @Synchronized
     fun screen(root: ViewNode, screen: String, width: Int, height: Int, frame: ScreenshotFrame? = null) {
         currentScreen = screen
+        triggers.screen(screen)
         if (!isActive) return
         screenAllowed = ReplayPolicy.screenAllowed(screen, options.screenAllowList, options.screenDenyList)
         if (!screenAllowed) {
@@ -229,7 +254,7 @@ class ReplayRecorder(
                 clear()
                 false
             } else {
-                val minMs = ReplayPolicy.minDurationMs(options.minDurationMs, remote)
+                val minMs = maxOf(ReplayPolicy.minDurationMs(options.minDurationMs, remote), triggers.fired?.minDurationMs ?: 0L)
                 if (!released && pending.isNotEmpty()) released = core.clock.nowMs() - sessionStartMs >= minMs
                 released || pending.isEmpty()
             }

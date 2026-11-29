@@ -22,7 +22,7 @@ class Lucida(
     private val preload = flagOptions.preload
     val flags = Flags(core, flagDefinitions, deviceProperties, appVersion, flagOptions)
     val lifecycle = Lifecycle(core, appVersion, appBuild, installSource)
-    val replay = ReplayRecorder(core, replayOptions, flagEnabled = { flags.isEnabled(it) })
+    val replay = ReplayRecorder(core, replayOptions, flagEnabled = { flags.isEnabled(it) }, flagValue = { flags.get(it) })
     val autocapture = Autocapture(core, autocaptureConfig)
     val guides = GuidesService(core, guidesConfig) { flags.isEnabled(it) }
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "lucida-io").apply { isDaemon = true } }
@@ -63,6 +63,14 @@ class Lucida(
 
     /** Current session id; touching it extends the idle window, like iOS `sessionId`. */
     val sessionId: String get() = core.session.touch()
+
+    /** Start a new session now, whatever the idle and max-age limits say (replay starts a new recording with it). */
+    fun startSession() {
+        core.session.touch(force = true)
+    }
+
+    /** End the current session; the next event starts a new one. */
+    fun endSession() = core.session.reset()
     fun debug(on: Boolean) {
         core.debug = on
     }
@@ -73,8 +81,9 @@ class Lucida(
     val tracing get() = core.tracing
     fun group(type: String, key: String, properties: Obj? = null) = core.group(type, key, properties)
 
-    fun reset() {
-        core.reset()
+    /** `resetDeviceId` also forgets the stable `$device_id`. */
+    fun reset(resetDeviceId: Boolean = false) {
+        core.reset(resetDeviceId)
         io.execute { reloadAll() }
     }
 

@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.Window
+import com.lucida.core.AutocaptureTags
 import com.lucida.core.ConsentMode
 import com.lucida.core.CoreConfig
 import com.lucida.core.DeadSwipe
@@ -221,7 +222,8 @@ object LucidaAndroid {
 
         private fun autocapture(e: MotionEvent, x: Double, y: Double) {
             val root = w.decorView
-            val chain = AutocaptureViews.chain(root, e.rawX, e.rawY)
+            // Compose tags (lucida-compose modifiers) under the finger come first: Compose content is a single View.
+            val chain = AutocaptureTags.chainAt(x, y, c.autocapture.cfg) + AutocaptureViews.chain(root, e.rawX, e.rawY)
             c.autocapture.tap(chain, x, y)
             if (AutocaptureViews.leafIsCompoundButton(root, e.rawX, e.rawY)) c.autocapture.change(chain)
         }

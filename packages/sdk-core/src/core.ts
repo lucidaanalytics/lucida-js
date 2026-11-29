@@ -5,7 +5,7 @@ import { EventQueue } from "./queue.js";
 import type { QueueOptions } from "./queue.js";
 import { SessionManager } from "./session.js";
 import type { RemoteSessionSettings, SessionInfo } from "./session.js";
-import { Groups, SuperProps } from "./state.js";
+import { Groups, SessionProps, SuperProps } from "./state.js";
 import type { Clock, Props, Storage, Transport, WireEvent } from "./ports.js";
 import { uuidv7 } from "./uuid.js";
 
@@ -23,6 +23,10 @@ export interface CoreConfig {
   storage: Storage;
   /** Where the consent decision itself is kept (default `storage`). Written only on an explicit decision. */
   consentStorage?: Storage;
+  /** Where `registerForSession` properties live (the browser passes sessionStorage); default `storage`. Consent-gated. */
+  sessionStorage?: Storage;
+  /** Supplies the stable device id when none is stored yet; a result that is not a non-empty string falls back to the built-in id. */
+  deviceIdProvider?: (anonId: string) => string;
   /** Which super properties (`register`) are persisted; the rest live in memory for this page. Default: all. */
   persistProperty?: (key: string) => boolean;
   library: { name: string; version: string };
@@ -85,6 +89,7 @@ export class Core {
   readonly storage: Storage;
   private readonly gated: GatedStorage;
   private readonly props: SuperProps;
+  private readonly sessionProps: SessionProps;
   private readonly groupState: Groups;
   private readonly clock: Clock;
   private device: string | undefined;
@@ -103,6 +108,7 @@ export class Core {
     this.identity = new Identity(this.gated, c.bootstrapDistinctId, c.cookieless, c.bootstrapIdentified);
     this.session = new SessionManager(this.gated, { clock: this.clock, ...c.session });
     this.props = new SuperProps(this.gated, undefined, c.persistProperty);
+    this.sessionProps = new SessionProps(c.sessionStorage ? new GatedStorage(c.sessionStorage, () => this.consent.has("analytics")) : this.gated);
     this.groupState = new Groups(this.gated);
     this.queue = new EventQueue({
       transport: c.transport,
@@ -131,10 +137,20 @@ export class Core {
   get deviceId(): string {
     if (this.c.cookieless) return "";
     if (!this.device) {
-      this.device = this.gated.get("lc_device_id") || uuidv7();
+      this.device = this.gated.get("lc_device_id") || this.provideDeviceId();
       this.gated.set("lc_device_id", this.device);
     }
     return this.device;
+  }
+
+  private provideDeviceId(): string {
+    try {
+      const id = this.c.deviceIdProvider?.(this.identity.distinctId);
+      if (typeof id === "string" && id.trim()) return id;
+    } catch (e) {
+      this.c.log?.("deviceIdProvider failed", e);
+    }
+    return uuidv7();
   }
 
   get groups(): Record<string, string> | undefined {
@@ -145,13 +161,24 @@ export class Core {
     return this.touchSession().sessionId;
   }
 
-  private touchSession(event?: string): SessionInfo {
-    const s = this.session.touch(this.c.campaignKey?.(), event);
+  private touchSession(event?: string, force = false): SessionInfo {
+    const s = this.session.touch(this.c.campaignKey?.(), event, force);
     if (s.sessionId !== this.lastSession) {
       this.lastSession = s.sessionId;
       for (const l of this.sessionListeners) l(s.sessionId, s.windowId);
     }
     return s;
+  }
+
+  /** Start a new session now, whatever the idle and max-age limits say (session listeners, such as replay, see the new id). */
+  startSession(): string {
+    return this.touchSession(undefined, true).sessionId;
+  }
+
+  /** End the current session: the next event starts a fresh one. */
+  endSession(): void {
+    this.session.reset();
+    this.lastSession = "";
   }
 
   /** Called with the session id on first touch and again whenever it rotates or is reset. */
@@ -163,6 +190,11 @@ export class Core {
   /** When the current session began (epoch ms), if one exists. */
   get sessionStart(): number | undefined {
     return this.session.startedAt();
+  }
+
+  /** A property registered for the current session (`registerForSession`). */
+  getSessionProperty(key: string): unknown {
+    return this.sessionProps.all(this.sessionId)[key];
   }
 
   /** A registered super property. */
@@ -182,9 +214,13 @@ export class Core {
     this.listeners.push(fn);
   }
 
-  /** Observe every event that passes the consent gate (triggers, inspector). */
-  onCaptured(fn: (e: WireEvent) => void): void {
+  /** Observe every event that passes the consent gate (triggers, inspector); returns the unsubscribe. */
+  onCaptured(fn: (e: WireEvent) => void): () => void {
     this.captureListeners.push(fn);
+    return () => {
+      const i = this.captureListeners.indexOf(fn);
+      if (i >= 0) this.captureListeners.splice(i, 1);
+    };
   }
 
   private emit(c: CoreChange): void {
@@ -229,10 +265,13 @@ export class Core {
       timestamp: validTime(extra.timestamp, this.clock.now()),
       properties: {
         ...this.props.all(),
+        ...this.sessionProps.all(s.sessionId),
         ...en?.properties,
         ...props,
         $session_id: s.sessionId,
         $window_id: s.windowId,
+        // The stable device id (unique devices, device-bucketed flags); none in cookieless or declined-anonymous mode.
+        ...(!anon && this.deviceId ? { $device_id: this.deviceId } : {}),
         $lib: this.c.library.name,
         $lib_version: this.c.library.version,
         // Destinations deliver only what the visitor consented to; no explicit decision = no `$consent`.
@@ -282,6 +321,7 @@ export class Core {
     }
     this.props.clear();
     this.groupState.clear();
+    this.sessionProps.clear();
     this.session.reset();
     this.lastSession = "";
     this.emit("reset");
@@ -297,6 +337,21 @@ export class Core {
 
   unregister(key: string): void {
     this.props.unregister(key);
+  }
+
+  /** Super properties that last until the session rotates (idle, max length, new campaign) or reset(). */
+  registerForSession(p: Props): void {
+    this.sessionProps.register(this.sessionId, p);
+  }
+
+  unregisterForSession(key: string): void {
+    this.sessionProps.unregister(this.sessionId, key);
+  }
+
+  /** Leave every group; the caller reloads flags (group targeting changed). */
+  resetGroups(): void {
+    this.groupState.clear();
+    this.emit("group");
   }
 
   group(type: string, key: string, properties?: Props): void {
@@ -337,6 +392,18 @@ export class Core {
       this.queue.clear();
     }
     if (!will) this.pre.length = 0;
+    this.emit("consent");
+  }
+
+  /** Delete the stored decision and return to the undecided state of the consent mode (show the banner again). */
+  clearConsent(): void {
+    const was = this.consent.has("analytics");
+    this.consent.clear();
+    const will = this.consent.has("analytics");
+    if (!was && will) {
+      this.gated.flushBuffered();
+      for (const e of this.pre.splice(0)) this.queue.enqueue(e);
+    } else if (was && !will) this.queue.clear();
     this.emit("consent");
   }
 

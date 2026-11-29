@@ -114,6 +114,29 @@ with `ai: { captureText: true }`, after cards, emails and phone numbers are mask
 conversation to its trace in Watchtower; tokens, latency, cost and model names are never captured here.
 Events use the normal capture path, so consent and opt-out apply.
 
+## MCP analytics
+
+Product analytics for your own MCP server (official `@modelcontextprotocol/sdk`). Instrument the server
+before registering tools; each call emits `$mcp_tool_call` with `tool`, `ok` (boolean), `harness` and
+`harness_version` (from the client's `clientInfo`), `model` and `intent` when known, and `mcp_session_id`.
+Arguments, results and error text are never sent. Latency and error-rate monitoring live in Watchtower.
+
+```ts
+import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { Lucida, instrumentMcpServer } from "@lucida-analytics/node";
+
+const lucida = new Lucida("lc_pk_...");
+const server = instrumentMcpServer(new McpServer({ name: "acme", version: "1.0.0" }), lucida, {
+  distinctId: (extra) => extra.authInfo?.clientId,
+  collectFeedback: z, // adds a send_feedback tool -> $mcp_feedback {missing_capability, text}
+});
+server.registerTool("search", { inputSchema: { q: z.string() } }, async ({ q }) => ({ content: [] }));
+```
+
+Pass a short agent intent in the request `_meta.intent` (or an `intent` resolver) to see sample intents
+and intent clusters on the MCP analytics dashboard.
+
 ## Test mode
 
 `lucida flags fixture --out flags.json` exports the definitions; then `new Lucida("lc_pk_test", { testMode: { fixture: "flags.json" } })`

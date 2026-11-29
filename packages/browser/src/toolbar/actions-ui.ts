@@ -2,6 +2,7 @@ import type { ActionStep, SavedAction, ToolbarApi } from "./api.js";
 import { btn, el, input, labelled, pageBox, select } from "./dom.js";
 import { stableSelector } from "./guide-draft.js";
 import { captureElement } from "./screenshot.js";
+import { selectorWarning } from "./selector-quality.js";
 
 const MAX_TEXT = 100;
 
@@ -72,11 +73,20 @@ export function actionsPanel(o: Opts): { node: HTMLElement; teardown: () => void
 
   const field = (s: ActionStep, key: "selector" | "text" | "href" | "url", label: string): HTMLLabelElement => {
     const i = input(s[key] ?? "");
+    const l = labelled(label, i);
+    const warn = el("div");
+    const check = (): void => {
+      const w = key === "selector" ? selectorWarning(s.selector) : null;
+      warn.replaceChildren(...(w ? [w] : []));
+    };
     i.oninput = () => {
       if (i.value) s[key] = i.value;
       else delete s[key];
+      check();
     };
-    return labelled(label, i);
+    check();
+    l.append(warn);
+    return l;
   };
   const how = <K extends "text_match" | "href_match" | "url_match">(s: ActionStep, key: K, label: string, opts: Array<NonNullable<ActionStep[K]>>) => {
     const sel = select(opts.map((v) => [v, v]), (s[key] as string | undefined) ?? opts[0]);

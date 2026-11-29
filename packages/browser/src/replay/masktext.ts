@@ -5,6 +5,26 @@
  */
 import { visitAttributes } from "./visit.js";
 import type { DomEvent, GetNode } from "./visit.js";
+import type { ResolvedReplay } from "./config.js";
+import type { PagePrivacy } from "./urlrules.js";
+
+/** What the recorder masks, blocks and (under mask-all-text) leaves readable on one page. Mask wins over unmask. */
+export interface MaskSelectors {
+  mask: string[];
+  block: string[];
+  unmask: string[];
+  maskAllText: boolean;
+}
+
+/** The recorder's selector decisions for a page: the site-wide config plus the page's URL rules. */
+export function maskSelectors(cfg: Pick<ResolvedReplay, "mask_selectors" | "block_selectors" | "unmask_selectors" | "mask_all_text">, page: PagePrivacy): MaskSelectors {
+  return {
+    mask: ["[data-lc-mask]", ...cfg.mask_selectors, ...page.mask],
+    block: ["[data-lc-block]", ...cfg.block_selectors, ...page.block],
+    unmask: ["[data-lc-unmask]", ...cfg.unmask_selectors],
+    maskAllText: cfg.mask_all_text || page.maskAllText,
+  };
+}
 
 /** Attributes that carry user-visible text. Input values are governed by mask_all_inputs. */
 const TEXT_ATTRS = ["title", "alt", "placeholder", "aria-label", "aria-description", "aria-placeholder", "aria-roledescription", "aria-valuetext"];

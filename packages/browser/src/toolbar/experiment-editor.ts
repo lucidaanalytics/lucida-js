@@ -7,6 +7,7 @@ import type { Device } from "./device-preview.js";
 import type { InsertPosition } from "../experiments/changes.js";
 import { stableSelector } from "./guide-draft.js";
 import { pageOutline } from "./outline.js";
+import { selectorWarning } from "./selector-quality.js";
 
 export interface ExperimentEditorDeps {
   api: ReturnType<typeof toolbarApi>;
@@ -81,6 +82,8 @@ export async function experimentEditor(d: ExperimentEditorDeps): Promise<HTMLEle
     editor.changes().forEach((c, i) => {
       const li = mk("li", { textContent: `${c.type} ${c.selector ?? "(page)"}${c.url ? ` (on ${c.url})` : ""} ` });
       li.append(btn(`Remove change ${i + 1}`, () => editor.remove(i)));
+      const warn = selectorWarning(c.selector);
+      if (warn) li.append(warn);
       list.append(li);
     });
     undo.disabled = !editor.canUndo();

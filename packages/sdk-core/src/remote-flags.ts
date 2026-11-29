@@ -1,4 +1,6 @@
-import type { Core, FlagValue } from "@lucida-analytics/sdk-core";
+import type { Core } from "./core.js";
+import type { FlagValue } from "./flags.js";
+import type { Props } from "./ports.js";
 
 const CACHE_KEY = "lc_flags";
 
@@ -10,7 +12,7 @@ interface FlagOut {
   payload?: unknown;
 }
 
-export interface FlagsService {
+export interface RemoteFlagsService {
   get(key: string): FlagValue | undefined;
   payload(key: string): unknown;
   all(): Record<string, FlagValue>;
@@ -22,9 +24,9 @@ const norm = (x: FlagOut | FlagValue): FlagValue =>
 
 /**
  * Remote flags (POST /v1/flags) with the last response cached through the core's consent-gated storage, so a cold
- * start has values offline. No request before analytics consent. A read emits `$feature_flag_called` once per value.
+ * start has values offline. Shared by the app-shell SDKs (chrome-extension, capacitor, electron). No request before analytics consent. A read emits `$feature_flag_called` once per value.
  */
-export function createFlags(d: { core: Core; fetch: typeof fetch; apiHost: string; apiKey: string; appVersion?: string | undefined }): FlagsService {
+export function createRemoteFlags(d: { core: Core; fetch: typeof fetch; apiHost: string; apiKey: string; appVersion?: string | undefined }): RemoteFlagsService {
   const { core } = d;
   let values: Record<string, FlagValue> = {};
   let payloads: Record<string, unknown> = {};
@@ -85,4 +87,11 @@ export function createFlags(d: { core: Core; fetch: typeof fetch; apiHost: strin
     all: () => ({ ...values }),
     reload,
   };
+}
+
+/** Drops caller-supplied `$lc_*` keys: they are reserved for the gateway and never sent by the client. */
+export function stripReserved(props: Props | undefined): Props {
+  const out: Props = {};
+  if (props) for (const [k, v] of Object.entries(props)) if (!k.startsWith("$lc_")) out[k] = v;
+  return out;
 }

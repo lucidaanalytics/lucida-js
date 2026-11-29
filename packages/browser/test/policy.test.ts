@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { WireEvent } from "@lucida-analytics/sdk-core";
-import { denylistHook, runHooks, sampleHook } from "../src/policy.js";
+import { PersonMode, denylistHook, runHooks, sampleHook } from "../src/policy.js";
 import { rateLimiter } from "../src/ratelimit.js";
 import type { Client } from "../src/index.js";
 import { start, tick } from "./helpers.js";
@@ -164,5 +164,17 @@ describe("rate limiting", () => {
     for (let i = 0; i < 5; i++) client.capture(`e${i}`);
     await client.flush();
     expect(t.events().map((e) => e.event).filter((e) => !e.startsWith("$$"))).toEqual(["e0", "e1"]); // the drop warning is not rate limited
+  });
+});
+
+describe("PersonMode.adopt", () => {
+  it("takes a valid project mode from /v1/config and ignores anything else", () => {
+    const m = new Map<string, string>();
+    const mode = new PersonMode("always", { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v), remove: (k) => void m.delete(k) });
+    mode.adopt("bogus");
+    expect(mode.mode).toBe("always");
+    mode.adopt("never");
+    expect(mode.blocksPersonWrites).toBe(true);
+    expect(mode.personless("x")).toBe(true);
   });
 });

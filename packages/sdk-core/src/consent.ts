@@ -152,6 +152,16 @@ export class Consent {
     for (const l of this.listeners) l(this.get(), prev);
   }
 
+  /** Forget the decision: the stored record is deleted and every category returns to the mode's default (undecided). */
+  clear(): void {
+    const prev = this.get();
+    const open = !this.geoCookieless && this.opens();
+    this.state = { analytics: open, replay: open, marketing: open };
+    this.decided = false;
+    this.o.storage.remove(this.key);
+    for (const l of this.listeners) l(this.get(), prev);
+  }
+
   onChange(fn: (s: ConsentState, prev: ConsentState) => void): void {
     this.listeners.push(fn);
   }

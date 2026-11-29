@@ -1,6 +1,7 @@
 import type { AutocaptureConfig, Module } from "../types.js";
 import { startArticleCapture } from "./article.js";
 import { startContentCapture } from "./content.js";
+import { startDeadSwipes } from "./dead-swipe.js";
 import { startEditCopyCapture } from "./edit-copy.js";
 import { startEventCapture, urlMatches } from "./events.js";
 import { startLinkCapture } from "./links.js";
@@ -10,6 +11,7 @@ import { startSnapshots } from "./snapshot-props.js";
 
 export { attrProps, buildChain, chainToString, MASKED } from "./chain.js";
 export { cssSelector } from "./click.js";
+export { swipeDirection } from "./dead-swipe.js";
 export { maskCopied } from "./edit-copy.js";
 export { isStepper } from "./frustration.js";
 export { tag404, DOWNLOAD_EXTENSIONS, SEARCH_PARAMS } from "./links.js";
@@ -28,7 +30,8 @@ export const autocapture: Module = (host) => {
   let remoteOff = false;
   let inputsOff = false;
   if (ac !== false) {
-    const cfg: AutocaptureConfig = typeof ac === "object" ? ac : {};
+    // Copy: remote dead_clicks/rage_clicks false switch hints off below without touching the page's object.
+    const cfg: AutocaptureConfig = typeof ac === "object" ? { ...ac } : {};
     const on = (): boolean => !remoteOff && !(cfg.urlIgnorelist?.length && urlMatches(cfg.urlIgnorelist));
     const inputs = (): boolean => !inputsOff;
     stops.push(
@@ -38,12 +41,18 @@ export const autocapture: Module = (host) => {
       startContentCapture(host, cfg, on),
       startArticleCapture(host, cfg, on),
       startMediaCapture(host, cfg, on),
+      startDeadSwipes(host, cfg, on),
       startSnapshots(host),
     );
     // Remote config can switch autocapture off unless the page set it explicitly.
     if (ac === undefined) void host.loadConfig().then((r) => (remoteOff = r?.autocapture === false));
     // Inputs follow the project setting whether or not the page set autocapture explicitly.
-    void host.loadConfig().then((r) => (inputsOff = r?.autocapture_inputs === false));
+    void host.loadConfig().then((r) => {
+      inputsOff = r?.autocapture_inputs === false;
+      // Remote can only turn the frustration hints off; a local false always stays.
+      if (r?.dead_clicks === false) cfg.deadClicks = false;
+      if (r?.rage_clicks === false) cfg.rageClicks = false;
+    });
   }
   const pv = host.config.capturePageview ?? "history";
   const pl = host.config.capturePageleave ?? "if_capture_pageview";

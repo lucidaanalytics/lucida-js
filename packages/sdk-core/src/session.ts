@@ -97,14 +97,14 @@ export class SessionManager {
     }
   }
 
-  /** Record activity (an event, named by `event`) and return the current session, rotating if needed. */
-  touch(campaignKey?: string, event?: string): SessionInfo {
+  /** Record activity (an event, named by `event`) and return the current session, rotating if needed (`force`: always). */
+  touch(campaignKey?: string, event?: string, force = false): SessionInfo {
     const now = this.clock.now();
     let s = this.read();
     const campaignChanged = !!(s?.campaign && campaignKey && s.campaign !== campaignKey);
     const ruleEvent = event !== undefined && this.newOn.includes(event);
-    const isNew = !s || Math.abs(now - s.last) > this.idleMs || Math.abs(now - s.start) > this.maxMs || campaignChanged || ruleEvent;
-    if (isNew || !s) s = { id: (!s && this.bootstrapId && bootstrapOk(this.bootstrapId, now) ? this.bootstrapId : uuidv7(now)), start: now, last: now };
+    const isNew = force || !s || Math.abs(now - s.last) > this.idleMs || Math.abs(now - s.start) > this.maxMs || campaignChanged || ruleEvent;
+    if (isNew || !s) s = { id: (!s && !force && this.bootstrapId && bootstrapOk(this.bootstrapId, now) ? this.bootstrapId : uuidv7(now)), start: now, last: now };
     this.bootstrapId = undefined;
     s.last = now;
     if (campaignKey) s.campaign = campaignKey;

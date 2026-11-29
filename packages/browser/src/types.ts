@@ -6,10 +6,10 @@ import type { CanvasMaskRule } from "./replay/canvas.js";
 import type { BeforeSend, PersonProfiles } from "./policy.js";
 import type { RateLimitConfig } from "./ratelimit.js";
 import type { UrlPrivacy } from "./url-privacy.js";
-import type { AutocaptureConfig, DeliveryConfig, StorageConfig } from "./config-types.js";
+import type { AutocaptureConfig, ClientExtras, DeliveryConfig, InitConfig, StorageConfig } from "./config-types.js";
 import type { RecommendationOptions, Recommendations, RecsService } from "./recs/index.js";
 
-export type { AutocaptureConfig, DeliveryConfig, FrustrationConfig, LazyModuleName, Persistence, StorageConfig } from "./config-types.js";
+export type { AutocaptureConfig, ClientExtras, DeliveryConfig, FrustrationConfig, InitConfig, LazyModuleName, Persistence, StorageConfig } from "./config-types.js";
 
 /** The part of a Watchtower browser client the link uses (`@watchtowerobservability/browser` `setAttribute`). */
 export interface WatchtowerLike {
@@ -59,7 +59,7 @@ export interface CaptureOptions {
   transport?: "beacon" | "fetch";
 }
 
-export interface BrowserConfig extends StorageConfig, DeliveryConfig {
+export interface BrowserConfig extends StorageConfig, DeliveryConfig, InitConfig {
   apiHost?: string;
   /** Lucida app/API host for the toolbar and deep links (`getReplayUrl`) when `apiHost` is a reverse proxy that only forwards capture (default `apiHost`; for Lucida cloud's capture host it is https://lucidace.com, so you only set it behind your own proxy). */
   uiHost?: string;
@@ -210,6 +210,9 @@ export interface RemoteConfig {
   autocapture?: boolean;
   /** `false`: autocapture drops input, change and submit events (clicks stay). Absent = true. */
   autocapture_inputs?: boolean;
+  /** `false`: no `$deadclick_hint` / `$rageclick` hints on clicks (project setting). Absent = true; a local `false` always wins. */
+  dead_clicks?: boolean;
+  rage_clicks?: boolean;
   /** Mirrors go/gateway ProjectConfig. */
   session_recording?: boolean;
   replay_sample_rate?: number;
@@ -240,6 +243,8 @@ export interface RemoteConfig {
   consent_default?: "opt_in" | "opt_out" | "cookieless";
   /** The project's consent mode; it can only make the page's `consent.mode` stricter. */
   consent_mode?: "off" | "opt_in" | "opt_out";
+  /** The project's person processing mode (settings.ingest); used when init sets no `personProfiles`. */
+  person_profiles?: PersonProfiles;
   /** Project-level: treat Global Privacy Control as an opt-out (the page's own `respectGpc` wins). */
   respect_gpc?: boolean;
   consent_country?: string;
@@ -530,7 +535,7 @@ export interface Host {
 /** A module is a function; it may return a teardown. Unused modules are tree-shaken. */
 export type Module = (host: Host) => void | (() => void);
 
-export interface Client {
+export interface Client extends ClientExtras {
   readonly distinctId: string;
   /** Same value as `distinctId`, as a method (for code that passes the client around as a callback source). */
   getDistinctId(): string;

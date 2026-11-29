@@ -11,14 +11,18 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./runtime/plugin": "./src/runtime/plugin.ts"
+    "./runtime/plugin": "./src/runtime/plugin.ts",
+    "./runtime/nitro-plugin": "./src/runtime/nitro-plugin.ts",
+    "./server": "./src/runtime/server.ts"
   },
   "publishConfig": {
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
     "exports": {
       ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-      "./runtime/plugin": { "types": "./dist/runtime/plugin.d.ts", "default": "./dist/runtime/plugin.js" }
+      "./runtime/plugin": { "types": "./dist/runtime/plugin.d.ts", "default": "./dist/runtime/plugin.js" },
+      "./runtime/nitro-plugin": { "types": "./dist/runtime/nitro-plugin.d.ts", "default": "./dist/runtime/nitro-plugin.js" },
+      "./server": { "types": "./dist/runtime/server.d.ts", "default": "./dist/runtime/server.js" }
     }
   },
   "files": ["dist"],
@@ -32,6 +36,7 @@
   },
   "peerDependencies": {
     "@lucida-analytics/browser": "workspace:^",
+    "@lucida-analytics/node": "workspace:^",
     "nuxt": ">=3.8",
     "vue": ">=3.3"
   },
@@ -40,6 +45,7 @@
   },
   "devDependencies": {
     "@lucida-analytics/browser": "workspace:*",
+    "@lucida-analytics/node": "workspace:*",
     "@types/node": "^22.0.0",
     "jsdom": "^26.1.0",
     "tsup": "^8.5.0",

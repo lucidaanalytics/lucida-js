@@ -214,6 +214,16 @@ describe("sessions", () => {
     expect(e.properties.$session_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(e.properties.$window_id).toMatch(/^[0-9a-f-]{36}$/);
   });
+
+  it("stamps the stable device id, which survives reset unless resetDeviceId", () => {
+    const { core } = make();
+    const d = core.capture("x")!.properties.$device_id;
+    expect(d).toBe(core.deviceId);
+    core.reset();
+    expect(core.capture("y")!.properties.$device_id).toBe(d);
+    core.reset({ resetDeviceId: true });
+    expect(core.capture("z")!.properties.$device_id).not.toBe(d);
+  });
 });
 
 describe("onCaptured", () => {

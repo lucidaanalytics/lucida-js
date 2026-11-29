@@ -75,6 +75,8 @@ export function enrich(event: string, props: Record<string, unknown>, customPara
   };
   // iPadOS in desktop mode sends a Mac UA; touch points tell the server it is an iPad.
   if (navigator.maxTouchPoints > 1) properties.$touch_points = navigator.maxTouchPoints;
+  // The Google app's in-app browser (Discover, search results) says `GSA/<version>`.
+  if (/\bGSA\//.test(navigator.userAgent ?? "")) properties.$gsa = true;
   if (event !== "$pageview") return { properties };
   const campaign = campaignParams(customParams);
   Object.assign(properties, campaign);

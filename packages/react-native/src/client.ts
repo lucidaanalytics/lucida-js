@@ -197,6 +197,8 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
       replay?.clearSpool();
       core.reset({ reuseAnonymousId: !!config.reuseAnonymousId });
     },
+    startSession: () => void core.startSession(),
+    endSession: () => core.endSession(),
     register: (p) => core.register(p),
     registerOnce: (p) => core.registerOnce(p),
     unregister: (k) => core.unregister(k),

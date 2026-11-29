@@ -1,17 +1,21 @@
 import { cssSelector } from "../autocapture/click.js";
 import type { Host, Module } from "../types.js";
 import { actionsPanel, stepFromElement } from "./actions-ui.js";
-import { EDIT_PARAM, TOOLBAR_PARAM, exchangeToken, toolbarApi } from "./api.js";
+import { EDIT_PARAM, NOTES_SCOPE, TOOLBAR_PARAM, exchangeToken, toolbarApi } from "./api.js";
 import type { ToolbarSession } from "./api.js";
 import { eventDebugger } from "./debugger.js";
 import { btn, el } from "./dom.js";
 import { createEditor } from "./editor.js";
+import { COMPARE_KEY, resumeCompare } from "./flag-compare.js";
 import { flagsPanel } from "./flags-ui.js";
 import { STABLE_ATTRS } from "./guide-draft.js";
 import { heatPanel } from "./heat.js";
+import { notesPanel } from "./notes-ui.js";
 import { snapshotPicker } from "./snapshot-picker.js";
 
 export * from "./api.js";
+export { SELECTOR_ADVICE, selectorFragility } from "./selector-quality.js";
+export { COMPARE_KEY, MAX_COMPARE, advance, resumeCompare, startCompare, type CompareJob } from "./flag-compare.js";
 
 const SESSION_KEY = "lc_toolbar_session";
 const EDIT_KEY = "lc_toolbar_edit";
@@ -61,7 +65,8 @@ function stripToken(): string | null {
  * Toolbar (lazy, authorized). Activates only with `?__lc_toolbar=<token>` (or `#__lc_toolbar=`, or
  * `client.loadToolbar(token)`, or a live session from this tab): exchanges the token at POST /v1/toolbar/exchange
  * (on `uiHost` when set), then offers element inspect -> multi-element actions and the existing-actions overlay, a
- * heatmap layer (click/rage/dead/move/scroll with numbered element boxes), local flag overrides, an event debugger,
+ * heatmap layer (click/rage/dead/move/scroll with numbered element boxes), local flag overrides (evaluate as another person,
+ * variant screenshots side by side), an event debugger,
  * the guide builder and, with `&__lc_edit=<experiment id>`, the experiment visual editor. The UI lives in a shadow
  * root marked data-lc-ignore so SDK capture never sees it. View-only sessions (toolbar `read`) get overlays only.
  */
@@ -206,6 +211,15 @@ function mount(host: Host, session: ToolbarSession): () => void {
     ),
     section("Feature flags", () => flagsPanel(host, api)),
     section("Event debugger", () => eventDebugger(host)),
+    ...(can(NOTES_SCOPE)
+      ? [
+          section("Field notes", () => {
+            const p = notesPanel({ api, attrs, picked: () => picked, note });
+            void p.refresh(); // pins for this page as soon as the mode opens
+            return p;
+          }),
+        ]
+      : []),
     ...(can("actions:write") ? [section("Snapshot properties", () => snapshotPicker({ host, session, picked: () => picked, note }))] : []),
     // the guide builder and experiment editor explain a missing scope themselves
     guideBtn,
@@ -231,6 +245,7 @@ function mount(host: Host, session: ToolbarSession): () => void {
   document.body.append(root);
   if (sessionStorage.getItem(EDIT_KEY)) editBtn.click(); // opened from the app: start in the editor
   else if (sessionStorage.getItem(RECORDING_KEY)) guideBtn.click(); // a guide recording continues on this page
+  if (sessionStorage.getItem(COMPARE_KEY)) void resumeCompare(note); // a flag variant comparison continues on this load
   const check = sessionStorage.getItem(CHECK_KEY);
   if (check) {
     sessionStorage.removeItem(CHECK_KEY);

@@ -76,6 +76,10 @@ export interface NativeClient {
   identify(id: string, set?: Props, once?: Props): void;
   alias(alias: string, original?: string): void;
   reset(): void;
+  /** Start a new session now (new `$session_id`; replay starts a new recording). */
+  startSession(): void;
+  /** End the current session; the next event starts a new one. */
+  endSession(): void;
   register(p: Props): void;
   registerOnce(p: Props): void;
   unregister(key: string): void;

@@ -6,7 +6,14 @@ export interface EarlyAccessFeature {
   flag_key: string;
   name: string;
   description?: string;
-  stage: "alpha" | "beta" | "ga";
+  stage: "concept" | "alpha" | "beta" | "ga";
+  /** Data a widget can show next to the feature. */
+  payload?: Record<string, unknown>;
+  documentation_url?: string;
+  /** An image of the feature (absolute URL), when the team set one. */
+  image_url?: string;
+  /** Display name of the owning member or team. */
+  owner_name?: string;
   /** Filled in by the SDK from this device's last opt-in/out. */
   enrolled?: boolean;
 }

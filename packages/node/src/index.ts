@@ -11,6 +11,8 @@ export type { DefinitionsResponse } from "./definitions.js";
 export { FlagSnapshot } from "@lucida-analytics/sdk-core";
 export type { AsyncStickyStore, FlagValue, StickyStore, MigrationStage, MigrationOps, MigrationReport } from "@lucida-analytics/sdk-core";
 export { MemoryStickyStore, MIGRATION_STAGES, migrationStage, migrateRead, migrateWrite, aiConfig } from "@lucida-analytics/sdk-core";
+export { nodeTransport } from "./transport.js";
+export type { NodeTransportOptions } from "./transport.js";
 export { withContext, getContext, readTracingHeaders, requestContextInit } from "./context.js";
 export type { RequestContext, RequestContextOptions, HeaderBag } from "./context.js";
 export { InMemoryFlagDefinitionCache } from "./defcache.js";
@@ -20,3 +22,5 @@ export type { KvClient, KvCacheOptions, RedisLike } from "./defcache-kv.js";
 // Framework-neutral request reader shared with the edge wrappers (hono, next, svelte, react-router).
 export { requestContext, cleanHeader, DISTINCT_ID_HEADER, SESSION_ID_HEADER } from "@lucida-analytics/sdk-core";
 export type { RequestContext as RequestInfoContext, ServerRequestLike } from "@lucida-analytics/sdk-core";
+export { instrumentMcpServer, MCP_TOOL_CALL, MCP_FEEDBACK, FEEDBACK_TOOL } from "./mcp.js";
+export type { McpAnalyticsOptions, McpServerLike, McpRequestExtra, McpCapture, ZodLike } from "./mcp.js";

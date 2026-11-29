@@ -34,3 +34,27 @@ describe("autocapture_inputs remote setting", () => {
     expect(await run({})).toEqual(["click", "change", "submit"]);
   });
 });
+
+describe("rage_clicks / dead_clicks remote settings", () => {
+  async function rage(remote: unknown, autocapture?: unknown) {
+    document.body.innerHTML = page;
+    const { client, t } = start({ capturePageview: false, autocapture, _h: { "/v1/config": remote } } as never);
+    live = client;
+    await tick(20);
+    for (let i = 0; i < 4; i++) fire("#b", new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 }));
+    await client.flush();
+    return t.events().some((e) => e.properties.$rageclick);
+  }
+
+  it("remote rage_clicks false drops the hint", async () => {
+    expect(await rage({ rage_clicks: false })).toBe(false);
+  });
+
+  it("remote true cannot turn on a local false", async () => {
+    expect(await rage({ rage_clicks: true }, { rageClicks: false })).toBe(false);
+  });
+
+  it("absent keeps the hint", async () => {
+    expect(await rage({})).toBe(true);
+  });
+});

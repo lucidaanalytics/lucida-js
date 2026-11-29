@@ -71,7 +71,7 @@ export class PersonMode {
   private pending: Props;
 
   constructor(
-    readonly mode: PersonProfiles,
+    public mode: PersonProfiles,
     private readonly storage: Storage,
   ) {
     this.identified = storage.get(KEY) === "1";
@@ -80,6 +80,11 @@ export class PersonMode {
     } catch {
       this.pending = {};
     }
+  }
+
+  /** The project's `person_profiles` from `GET /v1/config`; callers pass it only when init set no `personProfiles`. */
+  adopt(mode: unknown): void {
+    if (mode === "always" || mode === "identified_only" || mode === "never") this.mode = mode;
   }
 
   get blocksPersonWrites(): boolean {

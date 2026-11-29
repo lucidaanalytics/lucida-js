@@ -13,6 +13,8 @@ data class AutocaptureConfig(
     val propsAllowList: Set<String> = emptySet(),
     /** A view tagged with this marker (and its subtree) is never captured. */
     val noCaptureMarker: String = "lc-no-capture",
+    /** A view tagged with this marker (and its subtree) still sends `$autocapture` but never `$rageclick`. */
+    val noRageTapMarker: String = "lc-no-rage",
     val rageTap: RageTapConfig = RageTapConfig(),
 )
 
@@ -31,7 +33,8 @@ class Autocapture(private val core: Core, val cfg: AutocaptureConfig) {
 
     @Synchronized private fun emit(type: String, chain: List<Element>, x: Double?, y: Double?): Obj? {
         if (!cfg.enabled || chain.any { it.tag == cfg.noCaptureMarker }) return null
-        val kept = chain.filter { it.name !in cfg.ignoreLabels && it.label !in cfg.ignoreLabels }.take(cfg.maxElements)
+        val noRage = chain.any { it.tag == cfg.noRageTapMarker }
+        val kept = chain.filter { it.tag != cfg.noRageTapMarker && it.name !in cfg.ignoreLabels && it.label !in cfg.ignoreLabels }.take(cfg.maxElements)
         if (kept.isEmpty()) return null
         val els = kept.map { el ->
             buildMap<String, Any?> {
@@ -42,7 +45,7 @@ class Autocapture(private val core: Core, val cfg: AutocaptureConfig) {
             }
         }
         val r = core.capture("\$autocapture", mapOf("\$event_type" to type, "\$elements" to els, "\$el_text" to (els.firstNotNullOfOrNull { it["text"] } ?: "")))
-        if (type == "touch" && x != null && y != null) rage(els.first(), x, y)
+        if (type == "touch" && !noRage && x != null && y != null) rage(els.first(), x, y)
         return r
     }
 

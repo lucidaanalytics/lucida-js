@@ -3,7 +3,7 @@ export type { CoreConfig, CoreChange, CaptureExtras, Enrichment } from "./core.j
 export { CONSENT_KEY, Consent, GatedStorage, resolveConsentDefault } from "./consent.js";
 export type { ConsentCategory, ConsentDefault, ConsentMode, ConsentState, ConsentStatus, ConsentOptions } from "./consent.js";
 export { Identity } from "./identity.js";
-export { SuperProps, Groups } from "./state.js";
+export { SuperProps, Groups, SessionProps } from "./state.js";
 export { SessionManager } from "./session.js";
 export type { RemoteSessionSettings, SessionInfo, SessionOptions } from "./session.js";
 export { EventQueue } from "./queue.js";
@@ -14,6 +14,8 @@ export { EARLY_ACCESS_EVENT, enrollmentCapture, enrollmentProp } from "./early-a
 export type { EarlyAccessFeature, EarlyAccessService } from "./early-access.js";
 export { FlagStream, sseParser } from "./flag-stream.js";
 export { startFlagSync } from "./flag-sync.js";
+export { createRemoteFlags, stripReserved } from "./remote-flags.js";
+export type { RemoteFlagsService } from "./remote-flags.js";
 export type { FlagSyncOptions } from "./flag-sync.js";
 export type { FlagStreamOptions, SseMessage } from "./flag-stream.js";
 export { InterventionStream, interventionHub } from "./interventions.js";

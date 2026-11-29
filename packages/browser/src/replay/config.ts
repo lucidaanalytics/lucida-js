@@ -72,6 +72,8 @@ export interface ReplayConfig {
   supportWidgets?: SupportWidgets;
   /** Opt-in: console.log/info/warn/error/debug, uncaught errors and unhandled rejections inside the recording (default false). Local config only. */
   console?: boolean;
+  /** Opt-in: the page's `application/ld+json` structured data as `$json_ld` replay events, once per page per session (default false). Local config only. */
+  captureJsonLd?: boolean;
   /** Opt-in: fetch/XHR requests (url, method, status, timing, size) inside the recording; headers and bodies only when enabled. Local config only. */
   network?: false | NetworkOptions;
 }
@@ -110,7 +112,7 @@ export function policyMatches(patterns: string[] | undefined, url: string): bool
 }
 
 type Hooks = "maskInputFn" | "maskTextFn" | "maskUrlFn" | "maskInputOptions" | "canvasMaskRegions";
-type Local = "owner" | "enabled" | "captureCanvas" | "crossOriginIframes" | "mutationThrottle" | "assets" | "supportWidgets" | "console" | "network";
+type Local = "owner" | "enabled" | "captureCanvas" | "crossOriginIframes" | "mutationThrottle" | "assets" | "supportWidgets" | "console" | "network" | "captureJsonLd";
 export type ResolvedReplay = Required<Omit<ReplayConfig, Local | Hooks>> &
   { [K in Hooks]?: ReplayConfig[K] | undefined } & {
     canvas: { fps: number; quality: number } | null;
@@ -120,6 +122,7 @@ export type ResolvedReplay = Required<Omit<ReplayConfig, Local | Hooks>> &
     assets: AssetCapture | undefined;
     console: boolean;
     network: NetworkOptions | null;
+    captureJsonLd: boolean;
   };
 
 function canvasOf(c: CanvasCapture | false | undefined, remoteOn: boolean): ResolvedReplay["canvas"] {
@@ -174,6 +177,7 @@ export function resolveReplay(local: ReplayConfig, remote: RemoteConfig | null):
     assets: local.assets,
     console: local.console === true,
     network: local.network ? local.network : null,
+    captureJsonLd: local.captureJsonLd === true,
   };
 }
 

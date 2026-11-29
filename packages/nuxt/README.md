@@ -30,3 +30,29 @@ const capture = useCapture();
   `COMPOSABLES`, `lucidaPlugin` and the `LucidaModuleOptions` / `NuxtLike` / `NuxtAppLike` types).
 - With no `apiKey` the plugin installs an inert client, so the composables never throw.
 - Consent is the SDK's: in `opt_in` mode nothing is stored or sent until `useConsent().grant()`.
+
+## Server routes (Nitro)
+
+Add `server` to the module options to get one `@lucida-analytics/node` client on the server
+(`npm install @lucida-analytics/node`):
+
+```ts
+// nuxt.config.ts
+modules: [[lucidaModule, { apiKey: "lc_pk_...", server: { serverKey: process.env.LUCIDA_SERVER_KEY } }]],
+```
+
+```ts
+// server/api/checkout.post.ts
+import { useLucidaServer } from "@lucida-analytics/nuxt/server";
+export default defineEventHandler(() => {
+  useLucidaServer()?.capture({ event: "checkout_started" }); // distinct and session id come from the browser's headers
+});
+```
+
+- `server` is kept in the private `runtimeConfig.lucida` (never in the client bundle); `NUXT_LUCIDA_SERVER_KEY` overrides it.
+  An `lc_sk_` key also turns on local flag evaluation. Other fields: `host`, `options` (node SDK options) and
+  `requestContext` (`requestFilter`, `trustProxy`, `extraProperties`).
+- The Nitro plugin runs every request in a fresh `withContext` built from `X-Lucida-Distinct-Id` / `X-Lucida-Session-Id`
+  (sent by the browser SDK; client-controlled, never use them for auth) plus `$current_url`, `$request_path`,
+  `$request_method`, `$user_agent`. Set `getContext()!.distinctId` from `@lucida-analytics/node` once you know the user.
+- The queue is flushed and shut down in Nitro's `close` hook.

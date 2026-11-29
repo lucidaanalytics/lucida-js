@@ -1,4 +1,4 @@
-import type { Props, Storage, Transport } from "@lucida-analytics/sdk-core";
+import type { Storage, Transport } from "@lucida-analytics/sdk-core";
 
 /** The slice of `@capacitor/preferences` the SDK uses (inject `Preferences`, or it is read from the Capacitor bridge). */
 export interface PreferencesLike {
@@ -110,9 +110,3 @@ export function appLifecycle(app: AppPluginLike, h: { onForeground(): void; onBa
   };
 }
 
-/** Drops caller-supplied `$lc_*` keys: they are reserved for the gateway and never sent by the client. */
-export function stripReserved(props: Props | undefined): Props {
-  const out: Props = {};
-  if (props) for (const [k, v] of Object.entries(props)) if (!k.startsWith("$lc_")) out[k] = v;
-  return out;
-}
