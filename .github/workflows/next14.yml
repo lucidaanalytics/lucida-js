@@ -51,4 +51,5 @@ jobs:
               console.log(id, Object.keys(m).length, "exports", bad.length ? "UNDEFINED: " + bad.join(", ") : "ok");
               if (bad.length || !m.LucidaProvider) process.exit(1);
             }'
+          wc -c node_modules/@lucida-analytics/next/dist/*.js; grep -n "^export\|^import\|use client" node_modules/@lucida-analytics/next/dist/client.js | head -20; node -p 'JSON.stringify(require("./node_modules/@lucida-analytics/next/package.json").exports)'
           npx next build
