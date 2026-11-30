@@ -58,7 +58,7 @@ jobs:
             if [ $v = A ]; then sed -i 's#"next/navigation.js"#"next/navigation"#' "$f"; fi
             if [ $v = B ]; then sed -i 's#^import { useParams, usePathname } from "next/navigation.js";#const useParams = () => ({}); const usePathname = () => "/";#' "$f"; fi
             grep -n "navigation\|usePathname = " "$f" | head -3
-            (cd "../app$v" && npx next build > build.log 2>&1; echo "variant $v exit $?"; grep -E "\[wrap\]" build.log | head -1)
+            (set +e; cd "../app$v"; npx next build > build.log 2>&1; echo "variant $v exit $?"; grep -E "\[wrap\]" build.log | head -1)
           done
           npx next build || {
             # Diagnostic on failure: how webpack emitted the client entry in the server bundles.
