@@ -1,7 +1,7 @@
 "use client";
 
 import { useLucida } from "@lucida-analytics/react";
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation.js"; // with the extension: Next 14 loads this ESM package through Node at server render, which needs it
 import { useEffect, useRef } from "react";
 import { routeTemplate } from "./route.js";
 

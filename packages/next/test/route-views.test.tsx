@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const nav = vi.hoisted(() => ({ pathname: "/", params: {} as Record<string, string | string[]> }));
-vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useParams: () => nav.params }));
+vi.mock("next/navigation.js", () => ({ usePathname: () => nav.pathname, useParams: () => nav.params }));
 
 import { LucidaPagesRouteViews, LucidaRouteViews } from "../src/route-views.js";
 

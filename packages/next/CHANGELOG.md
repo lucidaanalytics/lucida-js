@@ -7,6 +7,7 @@ Built from the git history of `sdks/next` and its version bumps.
 Fixed:
 - `@lucida-analytics/next/client` emitted `"use client";` twice (the tsup banner on top of the entry's own directive); Next 14's client-reference transform then reported `LucidaNextProvider is not exported`. The bundle now carries it once, checked in CI by a real Next 14.2 `next build`.
 - `next/client` re-exported `@lucida-analytics/react` with `export *`, which Next 14 rejects in a client boundary ("unsupported to use export * in a client boundary"); it now names each export.
+- `next/client` imported `next/navigation` without the extension. Next 14 loads this ESM package through Node at server render, where that import does not resolve, so every export came back `undefined` ("Element type is invalid"). It now imports `next/navigation.js`.
 
 ## 0.1.7 (2026-11-25)
 
