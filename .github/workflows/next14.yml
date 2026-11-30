@@ -52,4 +52,10 @@ jobs:
               console.log(id, Object.keys(m).length, "exports", bad.length ? "UNDEFINED: " + bad.join(", ") : "ok");
               if (bad.length || !m.LucidaProvider) process.exit(1);
             }'
-          npx next build
+          npx next build || {
+            # Diagnostic on failure: how webpack emitted the client entry in the server bundles.
+            for f in $(grep -rl "LucidaNextProvider" .next/server | head -4); do
+              echo "== $f"; grep -o ".\{0,300\}LucidaNextProvider.\{0,300\}" "$f" | head -6
+            done
+            exit 1
+          }
