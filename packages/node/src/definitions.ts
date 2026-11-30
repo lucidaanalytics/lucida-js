@@ -66,7 +66,7 @@ export class DefinitionsPoller {
     }
     try {
       const r = await this.o.fetch(this.o.url, {
-        headers: { Authorization: `Bearer ${this.o.secretKey}`, ...(this.etag ? { "If-None-Match": this.etag } : {}) },
+        headers: { Authorization: `Bearer ${this.o.secretKey}`, "User-Agent": "lucida-node", ...(this.etag ? { "If-None-Match": this.etag } : {}) },
         signal: AbortSignal.timeout(this.o.timeoutMs),
       });
       if (r.status === 304) return;

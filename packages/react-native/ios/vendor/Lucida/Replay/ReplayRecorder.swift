@@ -19,6 +19,7 @@ final class ReplayRecorder: @unchecked Sendable {
     private let flagValue: (String) -> FlagValue?
     private var triggers = ReplayTriggers([])
     private var triggerSession: String?
+    private var early = EarlyTriggerEvents()
     /// Analytics events from the recorder (`$dead_swipe`, `$sensitive_capture`); the client routes them through its lock.
     private let emit: (String, Props) -> Void
     private let sensitive = SensitiveCapture()
@@ -70,7 +71,7 @@ final class ReplayRecorder: @unchecked Sendable {
             store: config.queueCipher.map { EncryptedStore(config.store, cipher: $0, keys: [ReplaySpool.key], prefixes: ["\(ReplaySpool.key)."]) } ?? config.store,
             budget: config.replay.spoolBudgetBytes
         ) { sid, chunks, bytes in log("replay spool over budget: dropped session \(sid) (\(chunks) chunks, \(bytes) bytes)") }
-        core.onCaptured.append { [weak self] e in self?.lock.locked { self?.triggers.event(e.event, e.properties) } }
+        core.onCaptured.append { [weak self] e in self?.lock.locked { self?.triggers.event(e.event, e.properties); self?.early.add(e.event, e.properties) } }
     }
 
     /// Erase every spilled chunk (opt-out, reset).
@@ -177,7 +178,12 @@ final class ReplayRecorder: @unchecked Sendable {
         let r = await config.transport.send(HTTPRequest(url: url, method: "GET"))
         guard (200..<300).contains(r.status), let rc = RemoteReplayConfig(json: r.body) else { return }  // unreachable config: local settings stand
         let compiled = ReplayMasking.compile(config.replay.maskTextPatterns + rc.maskTextPatterns)
-        lock.locked { remote = rc; patterns = compiled; triggers = ReplayTriggers(rc.triggerGroups); triggerSession = nil }
+        let sid = core.sessionId
+        lock.locked {
+            remote = rc; patterns = compiled; triggers = ReplayTriggers(rc.triggerGroups); triggerSession = nil
+            triggers.screen(screen)
+            early.drain(into: triggers, sessionId: sid)
+        }
     }
 
     /// P-M17: the local list plus the project's `replay_mask_screens`.
@@ -235,7 +241,10 @@ final class ReplayRecorder: @unchecked Sendable {
         let values = Dictionary(keys.map { ($0, flagValue($0)) }, uniquingKeysWith: { a, _ in a })
         return lock.locked {
             if triggers.isEmpty { return (sampled(sid), 0) }
-            if triggerSession != sid { triggerSession = sid; triggers.reset(); triggers.screen(screen) }
+            if triggerSession != sid {
+                if triggerSession != nil { triggers.reset() }  // the first decision keeps what was seen since the groups loaded
+                triggerSession = sid; triggers.screen(screen)
+            }
             triggers.flags { values[$0] ?? nil }
             let g = triggers.decide(sessionId: sid)
             return (g != nil, g?.minDurationMs ?? 0)

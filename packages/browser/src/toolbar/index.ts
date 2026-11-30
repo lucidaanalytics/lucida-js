@@ -11,6 +11,7 @@ import { flagsPanel } from "./flags-ui.js";
 import { STABLE_ATTRS } from "./guide-draft.js";
 import { heatPanel } from "./heat.js";
 import { notesPanel } from "./notes-ui.js";
+import { privacyPreview } from "./privacy-preview.js";
 import { snapshotPicker } from "./snapshot-picker.js";
 
 export * from "./api.js";
@@ -211,6 +212,7 @@ function mount(host: Host, session: ToolbarSession): () => void {
     ),
     section("Feature flags", () => flagsPanel(host, api)),
     section("Event debugger", () => eventDebugger(host)),
+    section("Privacy preview", () => privacyPreview(host, note)),
     ...(can(NOTES_SCOPE)
       ? [
           section("Field notes", () => {

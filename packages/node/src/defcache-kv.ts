@@ -13,8 +13,8 @@ export interface KvClient {
 /** The slice of an ioredis or node-redis client the adapter touches (no dependency on either package). */
 export interface RedisLike {
   get(key: string): Maybe<string | null | undefined>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  set(...args: any[]): Maybe<unknown>;
+  /** Method syntax keeps parameters bivariant, so both clients' typed `set` overloads are assignable. */
+  set(...args: unknown[]): Maybe<unknown>;
 }
 
 /** Wrap a user-supplied Redis client. `ioredis`: `set(k, v, "EX", s, "NX")`; `node-redis`: `set(k, v, { EX, NX })`. */

@@ -63,7 +63,7 @@ interface RemoteFlag {
 export async function resolveFlags(o: LucidaNextOptions, distinctId: string): Promise<Flags> {
   try {
     if (o.evaluate) return await o.evaluate(distinctId);
-    const r = await (o.fetch ?? fetch)(`${hostOf(o)}/v1/flags`, {
+    const r = await (o.fetch ?? fetch)(`${hostOf(o)}/v1/flags?lib=lucida-next`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(o.timeoutMs ?? 800),

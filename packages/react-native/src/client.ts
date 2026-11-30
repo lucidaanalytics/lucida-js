@@ -150,7 +150,7 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     });
   }
 
-  const replay = config.replay?.enabled && !config.disabled ? createReplay({ core, storage, log, fetch: fetchImpl, apiHost, apiKey, config: config.replay, isFlagOn: (k) => { const v = flags.all()[k]; return v !== undefined && v !== false; } }) : undefined;
+  const replay = config.replay?.enabled && !config.disabled ? createReplay({ core, storage, log, fetch: fetchImpl, apiHost, apiKey, config: config.replay, isFlagOn: (k) => { const v = flags.all()[k]; return v !== undefined && v !== false; }, flagValue: (k) => flags.all()[k] }) : undefined;
 
   // React Native fetch has no streaming body: the hub falls back to polling GET /v1/interventions.
   const interventions = interventionHub(core, { apiHost, apiKey, fetch: fetchImpl, whenConsented, log, disabled: !!config.disabled });

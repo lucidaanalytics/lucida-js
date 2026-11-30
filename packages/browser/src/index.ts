@@ -29,12 +29,13 @@ export { urlPrivacyHook, privatizeUrl } from "./url-privacy.js";
 export type { UrlPrivacy } from "./url-privacy.js";
 export type { BeforeSend, PersonProfiles } from "./policy.js";
 export { earlyAccess } from "./early-access/index.js";
+export { siteApps } from "./site-apps/index.js";
 export type { DevtoolsHook, DevtoolsTarget } from "./devtools-hook.js";
 export { flagSources, flagSourceProps } from "./flags/request-props.js";
 export type { FlagTargetingSources } from "./flags/request-props.js";
 export { recommendations, placementFlag, RECS_PAYLOAD_KEY } from "./recs/index.js";
 export type { RecommendationItem, RecommendationOptions, Recommendations, RecsService } from "./recs/index.js";
 export type {
-  AgentAnalytics, BrowserConfig, AutocaptureConfig, StorageConfig, DeliveryConfig, InitConfig, ClientExtras, LazyModuleName, CaptureOptions, BootstrapConfig, WatchtowerLike, FlagOptions, FrustrationConfig, Client, Host, Module, Persistence, FlagValue, FlagsService, ReplayControl, Guide, GuideKind, GuideStep, GuideAutomation, GuideRule, GuideTokens, TargetConditions, GuideButton, PropFilter, GuidesService, RemoteConfig,
+  AgentAnalytics, BrowserConfig, AutocaptureConfig, StorageConfig, DeliveryConfig, InitConfig, ClientExtras, LazyModuleName, CaptureOptions, BootstrapConfig, WatchtowerLike, FlagOptions, FrustrationConfig, Client, Host, Module, Persistence, FlagValue, FlagsService, ReplayControl, Guide, GuideKind, GuideStep, GuideAutomation, GuideRule, GuideTokens, TargetConditions, GuideButton, PropFilter, GuidesService, RemoteConfig, SiteAppConfig,
 } from "./types.js";
 export type { AgentConversation, AgentConversationOptions, AgentFeedback, AgentOutcome, AgentRole, EarlyAccessFeature, EarlyAccessService, FlagResult, Intervention } from "@lucida-analytics/sdk-core";

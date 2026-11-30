@@ -40,6 +40,8 @@ export const flags: Module = (host: Host) => {
   let payloads: Record<string, unknown> = {};
   // Where each value came from (evaluator or server reason, "cached", "bootstrap", "pushed"); read by getFlagResult.
   let reasons: Record<string, string> = {};
+  // Server holdout variant (`holdout-<id>`) of held-out flags; exposures report it as the response.
+  let heldOut: Record<string, string> = {};
   let requestId: string | undefined;
   // Why the current values may be stale: set by a failed or limited fetch, cleared by a clean one.
   let flagError: string | undefined;
@@ -222,7 +224,9 @@ export const flags: Module = (host: Host) => {
             const v: Record<string, FlagValue> = {};
             const p: Record<string, unknown> = {};
             const branched: Record<string, EvalResult> = {};
+            heldOut = {};
             for (const [k, x] of Object.entries(j.flags ?? {})) {
+              if (typeof x === "object" && x.reason === "holdout" && x.variant?.startsWith("holdout-")) heldOut[k] = x.variant;
               v[k] = norm(x);
               if (typeof x === "object" && x.payload !== undefined) p[k] = x.payload;
               reasons[k] = typeof x === "object" && typeof x.reason === "string" ? x.reason : "remote";
@@ -257,6 +261,7 @@ export const flags: Module = (host: Host) => {
       const v = current(key); // programmatic and toolbar overrides are local to this browser
       if (v === undefined) return undefined;
       if (key in preview.forced || key in overrides) return v; // a QA preview or override is not an exposure
+      const response = v === false && reasons[key] === "holdout" ? (heldOut[key] ?? v) : v;
       const sid = core.sessionId;
       if (sid !== calledSession) {
         called.clear();
@@ -268,7 +273,7 @@ export const flags: Module = (host: Host) => {
         exposed.add(key);
         core.capture("$exposure", {
           $feature_flag: key,
-          $feature_flag_response: v,
+          $feature_flag_response: response,
           ...(typeof v === "string" ? { $feature_flag_variant: v } : {}),
           ...(requestId ? { $feature_flag_request_id: requestId } : {}),
         });
@@ -278,7 +283,7 @@ export const flags: Module = (host: Host) => {
         called.add(dedupe);
         core.capture("$feature_flag_called", {
           $feature_flag: key,
-          $feature_flag_response: v,
+          $feature_flag_response: response,
           ...(requestId ? { $feature_flag_request_id: requestId } : {}),
           ...(reasons[key] ? { $feature_flag_reason: reasons[key] } : {}),
           ...(reasons[key] === "bootstrap" ? { $used_bootstrap_value: true } : {}),
@@ -360,6 +365,7 @@ export const flags: Module = (host: Host) => {
       values = {};
       payloads = {};
       reasons = {};
+      heldOut = {};
       requestId = undefined;
       flagError = undefined;
       rt.setServer({});

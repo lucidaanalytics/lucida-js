@@ -121,6 +121,11 @@ export class Core {
     });
   }
 
+  /** SDK library name (`$lib`), sent as `?lib=` on flag requests so the gateway counts usage per SDK (LC-FLG-86). */
+  get libraryName(): string {
+    return this.c.library.name;
+  }
+
   /** Pre-identify id for flag continuity (see Identity.priorAnonId). */
   get anonDistinctId(): string | undefined {
     return this.identity.priorAnonId;

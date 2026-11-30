@@ -1,7 +1,7 @@
 "use client";
 
 import type { BrowserConfig, Client, Module } from "@lucida-analytics/browser";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIdentityTransition } from "./identity.js";
 
 export interface LucidaTagProps {
@@ -108,23 +108,27 @@ function envKey(): string | undefined {
 export function LucidaTag(p: LucidaTagProps): null {
   const key = p.publicKey ?? envKey();
   const [client, setClient] = useState<Client | null>(null);
+  // Init options are read once per key; only the key and uid re-run the start effect.
+  const latest = useRef(p);
+  useEffect(() => {
+    latest.current = p;
+  });
   useIdentityTransition(client, p.identify, p.identifyProps);
+  const uid = p.uid;
   useEffect(() => {
     if (!key) return;
     let live = true;
-    void start(key, p).then((c) => {
+    void start(key, latest.current).then((c) => {
       if (c && c !== tagClient) {
         tagClient = c;
         tagListeners.forEach((f) => f());
       }
       if (live && c) setClient(c);
-      if (live && c && p.uid) c.identify(p.uid);
+      if (live && c && uid) c.identify(uid);
     });
     return () => {
       live = false;
     };
-    // Init options are read once per key; only the key and uid re-run the effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, p.uid]);
+  }, [key, uid]);
   return null;
 }

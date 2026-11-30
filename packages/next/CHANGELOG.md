@@ -2,6 +2,11 @@
 
 Built from the git history of `sdks/next` and its version bumps.
 
+## 0.1.8 (2026-11-29)
+
+Fixed:
+- `@lucida-analytics/next/client` emitted `"use client";` twice (the tsup banner on top of the entry's own directive); Next 14's client-reference transform then reported `LucidaNextProvider is not exported`. The bundle now carries it once, checked in CI by a real Next 14.2 `next build`.
+
 ## 0.1.7 (2026-11-25)
 
 Added:

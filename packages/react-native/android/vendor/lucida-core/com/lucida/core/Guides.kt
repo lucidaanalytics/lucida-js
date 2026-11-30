@@ -93,7 +93,7 @@ class GuidesService(
         val r = core.cfg.http.send("GET", "${core.host}/v1/guides?$q")
         if (r.status !in 200..299) return
         val list = (runCatching { Json.decodeObj(r.body) }.getOrNull()?.get("guides") as? List<*>) ?: emptyList<Any?>()
-        val parsed = list.mapNotNull { runCatching { parse(it as Obj) }.getOrNull() }
+        val parsed = list.mapNotNull { item -> asObj(item)?.let { runCatching { parse(it) }.getOrNull() } }
         val fresh = synchronized(lock) { parsed.filter { it.heldOut && held.add(it.id) } }
         if (fresh.isNotEmpty()) core.storage.set(HELD_KEY, Json.encode(synchronized(lock) { held.sorted() }))
         for (g in fresh) {
@@ -230,29 +230,27 @@ class GuidesService(
         val json = mapOf("Content-Type" to "application/json")
         val r = runCatching { core.cfg.http.send("POST", url, Json.encode(base), json) }.getOrNull() ?: return
         if (r.status !in 200..299) return
-        @Suppress("UNCHECKED_CAST")
-        val state = (runCatching { Json.decodeObj(r.body) }.getOrNull()?.get("state") as? Obj) ?: emptyMap()
+        val state = asObj(runCatching { Json.decodeObj(r.body) }.getOrNull()?.get("state")) ?: emptyMap()
         runCatching { core.cfg.http.send("POST", url, Json.encode(base + ("state" to GuideRules.merged(state, local))), json) }
     }
 
     private fun props(g: MobileGuide, extra: Obj = emptyMap()): Obj = extra + mapOf("\$guide_id" to g.id, "\$guide_kind" to g.kind)
 
-    @Suppress("UNCHECKED_CAST")
     private fun parse(o: Obj) = MobileGuide(
         id = o["id"] as String,
         name = o["name"] as String,
         kind = o["kind"] as String,
-        steps = (o["steps"] as List<Obj>).map { s ->
+        steps = asObjList(o["steps"])!!.map { s ->
             GuideStep(
                 s["id"] as String, s["title"] as? String, s["body"] as? String,
-                (s["buttons"] as? List<Obj>)?.map { GuideButton(it["label"] as String, it["action"] as String, it["url"] as? String, it["event"] as? String) },
+                asObjList(s["buttons"])?.map { GuideButton(it["label"] as String, it["action"] as String, it["url"] as? String, it["event"] as? String) },
                 nativeId = s["native_id"] as? String, placement = s["placement"] as? String, waitMs = (s["wait_ms"] as? Number)?.toLong(),
             )
         },
-        conditions = o["conditions"] as? Obj ?: emptyMap(),
+        conditions = asObj(o["conditions"]) ?: emptyMap(),
         preview = o["preview"] == true,
         heldOut = o["held_out"] == true,
-        appearance = o["appearance"] as? Obj,
+        appearance = asObj(o["appearance"]),
         queued = o["queued"] == true,
     )
 

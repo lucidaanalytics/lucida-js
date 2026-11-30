@@ -4,6 +4,9 @@ import { DEAD_SWIPE_MIN_DISTANCE, DEAD_SWIPE_SETTLE_MS, deadSwipeDecision } from
 import { hitTest } from "./replay-hit.js";
 import { compilePatterns, maskSnapshotText, screenMasked } from "./replay-masking.js";
 import { createReplaySpool } from "./replay-spool.js";
+import { installTelemetry } from "./replay-telemetry.js";
+import type { TelemetryEntry } from "./replay-telemetry.js";
+import { createEarlyTriggerEvents, createReplayTriggers, parseTriggerGroups } from "./replay-triggers.js";
 import { createSensitiveCapture } from "./sensitive.js";
 import type { ExposureKey, NativeSensitiveModule } from "./sensitive.js";
 
@@ -82,6 +85,14 @@ export interface ReplayConfig {
   captureDeadSwipes?: boolean;
   /** How long after a swipe the screen must still look the same (tests). Default 700. */
   deadSwipeSettleMs?: number;
+  /** Replay-only network entries from `fetch` and `XMLHttpRequest` (method, redacted URL, status, timing; no headers or bodies). Default false. */
+  captureNetwork?: boolean;
+  /** Replay-only console entries from `console.log/info/warn/error/debug`. Default false. */
+  captureLogs?: boolean;
+  /** Withhold console text (the level is kept). Default true. */
+  maskLogs?: boolean;
+  /** Where `fetch`, `XMLHttpRequest` and `console` are patched (tests). Default `globalThis`. */
+  telemetryTarget?: Record<string, unknown>;
   /** Random source for sampling (tests). */
   random?: () => number;
   /** Largest chunk sent (the gateway accepts 10 MB decompressed). Default 5_000_000. */
@@ -127,6 +138,8 @@ export interface ReplayDeps {
   log?: (...a: unknown[]) => void;
   /** Reads `config.linkedFlag`. */
   isFlagOn?: (key: string) => boolean;
+  /** Flag values for trigger groups with a flag condition (a variant key, true/false, or undefined when unknown). */
+  flagValue?: (key: string) => unknown;
 }
 
 type RrEvent = { type: number; timestamp: number; data: Record<string, unknown> };
@@ -138,6 +151,7 @@ type Remote = {
   replay_mask_text_patterns?: unknown;
   replay_exposure_fields?: unknown;
   replay_exposure_key?: unknown;
+  replay_trigger_groups?: unknown;
 };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -228,6 +242,28 @@ export function createReplay(d: ReplayDeps): ReplayService {
     return screenAllowed(screen, config.screenAllowList, config.screenDenyList);
   };
   const consented = (): boolean => core.hasConsent("analytics") && core.hasConsent("replay");
+  // Trigger groups: empty until the remote config loads; events seen before then are replayed into them.
+  let triggers = createReplayTriggers([]);
+  const early = createEarlyTriggerEvents();
+  core.onCaptured((e) => {
+    const props = (e.properties ?? {}) as Record<string, unknown>;
+    if (e.event === "$screen" && typeof props.$screen_name === "string") triggers.screen(props.$screen_name);
+    triggers.event(e.event, props);
+    early.add(e.event, props);
+  });
+  /** With trigger groups a matched, sampled-in group replaces the plain sample rate. */
+  const admitted = (sid: string): boolean => {
+    if (triggers.empty) return isSampled(sid);
+    const values: Record<string, unknown> = {};
+    for (const k of parseTriggerGroups(remote?.replay_trigger_groups).flatMap((g) => (g.flag ? [g.flag.key] : []))) values[k] = d.flagValue?.(k);
+    triggers.flags(values);
+    return triggers.decide(sid) !== null;
+  };
+  let uninstallTelemetry: (() => void) | undefined;
+  const telemetry = (e: TelemetryEntry): void => {
+    if (!hasSnapshot || paused || !consented() || !gateOpen() || touches.length >= 500) return;
+    touches.push({ type: 5, timestamp: now(), data: { tag: e.tag, payload: e.payload } });
+  };
 
   async function loadRemote(): Promise<void> {
     if (config.useRemoteConfig === false || remoteLoaded) return;
@@ -242,6 +278,12 @@ export function createReplay(d: ReplayDeps): ReplayService {
     const fromRemote = strings(remote?.replay_mask_text_patterns).filter((p) => p.length <= 200).slice(0, 20);
     patternSources = [...(config.maskTextPatterns ?? []), ...fromRemote];
     patterns = compilePatterns(patternSources);
+    const groups = parseTriggerGroups(remote?.replay_trigger_groups);
+    if (groups.length > 0) {
+      triggers = createReplayTriggers(groups);
+      triggers.screen(screen);
+      early.drain(triggers, core.session.touch().sessionId);
+    }
   }
 
   const isScreenMasked = (): boolean => screenMasked(screen, [...(config.maskScreens ?? []), ...strings(remote?.replay_mask_screens)]);
@@ -340,7 +382,7 @@ export function createReplay(d: ReplayDeps): ReplayService {
       touches = [];
       return;
     }
-    if (!isSampled(core.session.touch().sessionId)) return;
+    if (!admitted(core.session.touch().sessionId)) return;
     const shots = config.mode === "screenshot";
     // A JPEG per tick is costly: screenshot mode never captures more than once a second (same floor as iOS).
     if (now() - lastCaptureAt < (shots ? Math.max(config.throttleMs ?? 0, 1000) : (config.throttleMs ?? 0))) return;
@@ -393,7 +435,7 @@ export function createReplay(d: ReplayDeps): ReplayService {
       tapTree = events.find((e) => e.type === 2)?.data.node;
       hasSnapshot = true;
     }
-    const minMs = effectiveMinDurationMs(config.minDurationMs ?? 0, remote);
+    const minMs = Math.max(effectiveMinDurationMs(config.minDurationMs ?? 0, remote), triggers.fired?.min_duration_ms ?? 0);
     const holding = minMs > 0 && now() - sessionStart < minMs;
     if (out.length > 0) store(out, sessionId, windowId, holding);
     if (holding) return;
@@ -405,11 +447,19 @@ export function createReplay(d: ReplayDeps): ReplayService {
     start() {
       if (timer !== undefined) return;
       timer = (config.setInterval ?? ((fn, ms) => setInterval(fn, ms)))(() => void tick(), config.snapshotIntervalMs ?? 5000);
+      if (config.captureNetwork || config.captureLogs) {
+        uninstallTelemetry = installTelemetry({
+          network: !!config.captureNetwork, logs: !!config.captureLogs, maskLogs: config.maskLogs ?? true,
+          apiHost: d.apiHost, emit: telemetry, now, ...(config.telemetryTarget ? { target: config.telemetryTarget } : {}),
+        });
+      }
     },
     stop() {
       if (timer === undefined) return;
       (config.clearInterval ?? ((h) => clearInterval(h as ReturnType<typeof setInterval>)))(timer);
       timer = undefined;
+      uninstallTelemetry?.();
+      uninstallTelemetry = undefined;
       // The session ends before it reached the minimum duration: held chunks never went out, so their seq numbers come
       // back and the stream stays gapless. Pending uploads stay.
       const back = spool.removeHeld().filter((e) => e.sid === lastSession).map((e) => e.seq);
@@ -422,9 +472,10 @@ export function createReplay(d: ReplayDeps): ReplayService {
       paused = false;
     },
     isRecording: () =>
-      timer !== undefined && !paused && consented() && isSampled(core.session.touch().sessionId) && gateOpen(),
+      timer !== undefined && !paused && consented() && admitted(core.session.touch().sessionId) && gateOpen(),
     setScreen(name) {
       screen = name;
+      triggers.screen(name);
     },
     tap(x, y) {
       if (config.captureTouches === false || !hasSnapshot || paused || !consented() || !gateOpen() || touches.length >= 500) return;

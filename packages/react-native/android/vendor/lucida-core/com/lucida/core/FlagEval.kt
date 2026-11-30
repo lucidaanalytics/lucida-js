@@ -20,11 +20,8 @@ fun flagHash(flagKey: String, salt: String, bucketingKey: String, variant: Boole
 
 private fun off(reason: String, idx: Int = -1): Obj = mapOf("value" to false, "reason" to reason, "condition_index" to idx)
 
-@Suppress("UNCHECKED_CAST")
-private fun Obj.obj(k: String) = this[k] as? Obj
-
-@Suppress("UNCHECKED_CAST")
-private fun Obj.list(k: String) = (this[k] as? List<Obj>) ?: emptyList()
+private fun Obj.obj(k: String) = asObj(this[k])
+private fun Obj.list(k: String) = asObjList(this[k]) ?: emptyList()
 private fun Obj.str(k: String) = this[k] as? String
 private fun Obj.num(k: String) = (this[k] as? Number)?.toDouble() ?: 0.0
 

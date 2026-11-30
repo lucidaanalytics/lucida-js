@@ -94,6 +94,64 @@ export async function tenantEvent(events: TenantEvent | TenantEvent[], opts: Ten
   }
 }
 
+export interface TenantEmbedTokenOptions {
+  /** Lifetime in seconds (default 3600, 60 to 86400). Tokens cannot be revoked: mint one per page load. */
+  ttlSeconds?: number;
+  /** Origins allowed to frame the embed or call the JSON view, e.g. `["https://app.example.com"]`. */
+  allowedOrigins?: string[];
+  /** Event names the token may read (default: all of the tenant's events). */
+  events?: string[];
+  theme?: "light" | "dark" | "system";
+  /** A key with `insight:read`; default `LUCIDA_SECRET_KEY`. */
+  apiKey?: string;
+  /** Project id; default `LUCIDA_PROJECT_ID`. */
+  projectId?: string;
+  /** API host (not the capture host); default `LUCIDA_API_HOST`, else https://lucidace.com. */
+  apiHost?: string;
+}
+
+export interface TenantEmbedTokenResult {
+  ok: boolean;
+  status?: number;
+  token?: string;
+  expiresAt?: string;
+  /** Absolute iframe URL (daily chart; add `?breakdown=`, `?days=`, `?event=`, `?theme=`). */
+  embedUrl?: string;
+  /** Absolute URL of the same numbers as JSON. */
+  apiUrl?: string;
+  error?: string;
+}
+
+/**
+ * Mint a signed embed token that shows one tenant only its own numbers (`POST /v1/projects/{id}/embed-tokens`).
+ * Call it on your server per page load and put `embedUrl` in an iframe. Never throws.
+ */
+export async function tenantEmbedToken(tenantId: string, opts: TenantEmbedTokenOptions = {}): Promise<TenantEmbedTokenResult> {
+  const apiKey = opts.apiKey ?? process.env.LUCIDA_SECRET_KEY;
+  const projectId = opts.projectId ?? process.env.LUCIDA_PROJECT_ID;
+  if (!apiKey) return { ok: false, error: "no api key (opts.apiKey or LUCIDA_SECRET_KEY)" };
+  if (!projectId) return { ok: false, error: "no project id (opts.projectId or LUCIDA_PROJECT_ID)" };
+  const host = (opts.apiHost ?? process.env.LUCIDA_API_HOST ?? "https://lucidace.com").replace(/\/+$/, "");
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const r = await fetch(`${host}/v1/projects/${encodeURIComponent(projectId)}/embed-tokens`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ tenant_id: tenantId, ttl_seconds: opts.ttlSeconds, allowed_origins: opts.allowedOrigins ?? [], events: opts.events ?? [], theme: opts.theme }),
+      signal: ctl.signal,
+    });
+    if (!r.ok) return { ok: false, status: r.status, error: `status ${r.status}` };
+    const b = (await r.json()) as { token: string; expires_at: string; embed_url: string; api_url: string };
+    const abs = (u: string) => new URL(u, `${host}/`).toString();
+    return { ok: true, status: r.status, token: b.token, expiresAt: b.expires_at, embedUrl: abs(b.embed_url), apiUrl: abs(b.api_url) };
+  } catch (err) {
+    return { ok: false, error: ctl.signal.aborted ? "timeout" : err instanceof Error ? err.message : String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** A tenant experiment as returned by `GET /v1/projects/{p}/tenant-experiments/{id}` (only these fields are read). */
 export interface TenantExperimentDef {
   id: string;

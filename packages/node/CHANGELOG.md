@@ -1,5 +1,14 @@
 # Changelog: @lucida-analytics/node
 
+## 0.1.7 (2026-11-29)
+
+Added:
+- `tenantEmbedToken(tenantId, opts?)`: mint a signed per-tenant embed token (`POST /v1/projects/{id}/embed-tokens`) and get absolute `embedUrl` / `apiUrl` for an iframe or JSON view. Never throws.
+- `consent: "exempt"` on `capture` and `captureImmediate` input: first-party business data that the server-event consent gate never drops (sends `$consent_exempt: true`; `captureImmediate` does not read the cookie for it).
+
+Docs:
+- How `captureImmediate` behaves with no `lc_consent` cookie: sent unstamped, the project's `server_event_consent` mode decides.
+
 ## 0.1.6 (2026-11-25)
 
 Added:

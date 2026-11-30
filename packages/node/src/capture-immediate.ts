@@ -9,6 +9,8 @@ export interface CaptureImmediateInput {
   $set?: Record<string, unknown>;
   uuid?: string;
   timestamp?: Date | string;
+  /** `"exempt"`: never consent-gated (business data): the cookie is not read and `$consent_exempt: true` is sent. */
+  consent?: "exempt";
 }
 export interface CaptureImmediateOptions {
   apiKey?: string;
@@ -16,7 +18,9 @@ export interface CaptureImmediateOptions {
   /**
    * The request's `Cookie` header or a cookie store (Next `cookies()`): reads `lc_consent` (`granted` | `denied`, a stable
    * contract). Granted stamps `$consent_analytics: "granted"` on the event and its person (`$set`); denied sends nothing
-   * (`{ ok: false, error: "consent denied" }`); no decision sends as before.
+   * (`{ ok: false, error: "consent denied" }`). No `lc_consent` cookie (or no option, as in a worker) sends the event
+   * unstamped: the project's `server_event_consent` mode then decides (`drop_denied` keeps it unless the person denied;
+   * `require_granted` drops it unless the person granted). `input.consent: "exempt"` skips both.
    */
   consentFromCookies?: string | null | { get(name: string): { value: string } | string | undefined };
 }
@@ -35,7 +39,8 @@ const TIMEOUT_MS = 5000;
 export async function captureImmediate(i: CaptureImmediateInput, opts: CaptureImmediateOptions = {}): Promise<CaptureImmediateResult> {
   const apiKey = opts.apiKey ?? envKey();
   if (!apiKey) return { ok: false, error: "no api key (opts.apiKey or LUCIDA_SECRET_KEY)" };
-  const jar = opts.consentFromCookies;
+  const exempt = i.consent === "exempt";
+  const jar = exempt ? undefined : opts.consentFromCookies;
   let consent: "granted" | "denied" | undefined;
   if (typeof jar === "string" || jar === null) consent = consentFromCookie(jar);
   else if (jar) {
@@ -52,7 +57,7 @@ export async function captureImmediate(i: CaptureImmediateInput, opts: CaptureIm
       event: i.event,
       distinct_id: i.distinctId,
       timestamp: i.timestamp instanceof Date ? i.timestamp.toISOString() : (i.timestamp ?? new Date().toISOString()),
-      properties: { ...i.properties, ...(consent ? { $consent_analytics: consent } : {}), $lib: "lucida-node", $lib_version: LIB_VERSION },
+      properties: { ...i.properties, ...(consent ? { $consent_analytics: consent } : {}), ...(exempt ? { $consent_exempt: true } : {}), $lib: "lucida-node", $lib_version: LIB_VERSION },
       ...(i.$set || consent ? { $set: { ...i.$set, ...(consent ? { $consent_analytics: consent } : {}) } } : {}),
     };
     const r = await fetch(`${host}/v1/batch`, {

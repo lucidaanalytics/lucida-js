@@ -84,7 +84,7 @@ export class EdgeClient {
     this.inflight ??= (async () => {
       try {
         const r = await this.doFetch(`${this.host}/v1/flags/definitions`, {
-          headers: { Authorization: `Bearer ${this.o.secretKey}`, ...(this.etag ? { "If-None-Match": this.etag } : {}) },
+          headers: { Authorization: `Bearer ${this.o.secretKey}`, "User-Agent": "lucida-edge", ...(this.etag ? { "If-None-Match": this.etag } : {}) },
           signal: this.signal(),
         });
         if (r.status === 304) this.fetchedAt = Date.now();
@@ -109,7 +109,7 @@ export class EdgeClient {
     try {
       const r = await this.doFetch(`${this.host}/v1/flags`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "User-Agent": "lucida-edge" },
         signal: this.signal(),
         body: JSON.stringify({
           api_key: this.o.apiKey,

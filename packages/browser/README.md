@@ -96,6 +96,11 @@ inside `[data-lc-unmask]` or the unmask list (a mask selector inside still wins)
   `GET /v1/early-access?api_key=` (`{features: [{flag_key, name, description, stage}]}`, a gateway endpoint that does not
   exist yet) and marks local enrolment; `optIn(key)`/`optOut(key)` capture `$early_access_opt_in {$feature_flag, $enrolled}`
   with the person property `$feature_enrollment/<key>` and reload flags.
+- **Site destinations and site apps** (`siteApps` from `@lucida-analytics/browser/site-apps`, or `modules: ["site-apps"]`): runs the
+  project's enabled rows from `GET /v1/config` `site_apps` once the visitor granted each row's consent category (`analytics` or
+  `marketing`). Destinations load an allowlisted vendor tag (Google Tag Manager, GA4, Meta Pixel, LinkedIn Insight, TikTok Pixel)
+  and push the listed `forward_events` to it without `$` properties; site apps load `GET /v1/site-app.js?id=&api_key=`, which
+  calls your code as `function (lucida, inputs) { ... }`. CSP: allow the vendor hosts and `apiHost` in `script-src`.
 
 ## Link, search, privacy and identity options
 
@@ -305,7 +310,7 @@ release is in `/static/v<version>/manifest.json`; `lucida init --framework html`
   `["optIn"]`). Commands before `init` wait for it, and for the `modules` it loads. `window.lucida` is the client once `init`
   ran. Types: add `/// <reference types="@lucida-analytics/browser/lucida-global" />` (`lucida-global.d.ts`).
 - **`modules`** (init config, names only): `replay`, `heatmaps`, `forms`, `toolbar`, `guides`, `inspector`, `experiments`,
-  `early-access`, `consent`. Each loads from `<assetHost>/static/v<this script's version>/<name>.js` before the client
+  `early-access`, `consent`, `site-apps`. Each loads from `<assetHost>/static/v<this script's version>/<name>.js` before the client
   starts; one that fails to load is skipped. Not loaded in extension mode.
 - **`assetHost`, `uiHost`** default to the origin the script was loaded from (set `assetHost`, an absolute URL or a path on this site, only when the files are hosted
   elsewhere, `uiHost` only when replay links should point elsewhere). `apiHost` is where events go, default `https://capture.lucidace.com`.

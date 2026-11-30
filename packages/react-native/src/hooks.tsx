@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useLucidaContext } from "./provider.js";
 import type { FlagValue, NativeClient, ReplayControl } from "./types.js";
@@ -23,10 +23,13 @@ export function useReplay(): ReplayControl {
 /** Records a `$screen` event when `name` changes (for apps not using react-navigation). */
 export function useScreen(name: string, props?: Record<string, unknown>): void {
   const { client } = useLucidaContext();
+  // A screen view is per name: the latest props ride along without re-recording the view.
+  const latestProps = useRef(props);
   useEffect(() => {
-    client?.screen(name, props);
-    // props are deliberately not a dependency: a screen view is per name
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    latestProps.current = props;
+  }, [props]);
+  useEffect(() => {
+    client?.screen(name, latestProps.current);
   }, [client, name]);
 }
 

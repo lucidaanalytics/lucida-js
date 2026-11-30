@@ -9,6 +9,13 @@ export interface Req {
   raw: Buffer | undefined;
 }
 
+/** One event as the fake gateway received it in a batch body. */
+export interface SentEvent {
+  event: string;
+  properties: Record<string, unknown>;
+  [field: string]: unknown;
+}
+
 export interface FakeOpts {
   defs?: FlagDefinition[];
   etag?: string;
@@ -55,7 +62,7 @@ export function fakeGateway(o: FakeOpts = {}) {
   const events = () =>
     reqs
       .filter((r) => /\/v1\/(s2s\/)?batch/.test(r.url))
-      .flatMap((r) => (r.body as { batch: Array<Record<string, any>> }).batch); // eslint-disable-line -- test helper reads arbitrary event JSON
+      .flatMap((r) => (r.body as { batch: SentEvent[] }).batch);
   return { fetch: fetchImpl, reqs, state, events };
 }
 

@@ -11,8 +11,7 @@ object Json {
         v
     }
 
-    @Suppress("UNCHECKED_CAST")
-    fun decodeObj(s: String): Obj = decode(s) as Obj
+    fun decodeObj(s: String): Obj = asObj(decode(s)) ?: throw IllegalArgumentException("JSON is not an object")
 
     private fun write(sb: StringBuilder, v: Any?) {
         when (v) {

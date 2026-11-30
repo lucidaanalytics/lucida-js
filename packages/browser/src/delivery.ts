@@ -25,6 +25,7 @@ export const LAZY_EXPORTS: Record<LazyModuleName, string> = {
   experiments: "visualChanges",
   "early-access": "earlyAccess",
   consent: "consentModule", // the banner API plus the Cookie Munch follower
+  "site-apps": "siteApps",
 };
 
 export type Importer = (url: string) => Promise<Record<string, unknown>>;

@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
@@ -35,9 +37,11 @@ object LucidaAndroid {
     @Volatile lateinit var client: Lucida
         private set
 
+    /** The client once [init] ran, else null (for helpers that may run before it). */
+    val clientOrNull: Lucida? get() = if (::client.isInitialized) client else null
+
     @Volatile private var current = WeakReference<Activity>(null)
 
-    @Suppress("DEPRECATION")
     fun init(
         app: Application,
         apiKey: String,
@@ -50,11 +54,11 @@ object LucidaAndroid {
         options: AndroidOptions = AndroidOptions(),
     ): Lucida {
         if (guides.presenter == null) guides.presenter = AlertGuidePresenter { current.get() }
-        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        val info = packageInfo(app)
         val c = Lucida(
             coreConfig(app, apiKey, apiHost, consentMode, options),
             appVersion = info.versionName ?: "unknown",
-            appBuild = (if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()).toString(),
+            appBuild = buildNumber(info).toString(),
             flagDefinitions = flagDefinitions,
             deviceProperties = mapOf("manufacturer" to android.os.Build.MANUFACTURER, "model" to android.os.Build.MODEL, "os_version" to android.os.Build.VERSION.RELEASE),
             guidesConfig = guides,
@@ -64,6 +68,7 @@ object LucidaAndroid {
                 replay?.linkedFlag, replay?.screenAllowList ?: emptyList(), replay?.screenDenyList ?: emptyList(),
                 maskScreens = replay?.maskScreens ?: emptyList(), maskTextPatterns = replay?.maskTextPatterns ?: emptyList(),
                 captureDeadSwipes = replay?.captureDeadSwipes ?: true,
+                captureNetwork = replay?.captureNetwork ?: false, captureLogs = replay?.captureLogs ?: false, maskLogs = replay?.maskLogs ?: true,
             ),
             autocaptureConfig = options.autocapture,
             installSource = if (options.installAttribution) InstallReferrerSource.create(app) else null,
@@ -74,6 +79,14 @@ object LucidaAndroid {
         app.registerActivityLifecycleCallbacks(Callbacks(c, replay, options))
         return c
     }
+
+    // API 33 added the flags overload and API 28 longVersionCode; older devices only have the legacy accessors.
+    private fun packageInfo(app: Application): PackageInfo =
+        if (android.os.Build.VERSION.SDK_INT >= 33) app.packageManager.getPackageInfo(app.packageName, PackageManager.PackageInfoFlags.of(0))
+        else app.packageManager.getPackageInfo(app.packageName, 0)
+
+    private fun buildNumber(info: PackageInfo): Long =
+        if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
 
     private fun coreConfig(app: Application, apiKey: String, apiHost: String, mode: ConsentMode, o: AndroidOptions) = CoreConfig(
         apiKey, apiHost, UrlConnectionHttp(o.requestTimeoutMs), SharedPrefsStore(app), consentMode = mode,

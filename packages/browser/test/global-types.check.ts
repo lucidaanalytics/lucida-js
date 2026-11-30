@@ -8,6 +8,7 @@ const q: LucidaCommand[] = [
 ];
 window.lucidaQueue = q;
 window.lucida?.capture("e");
-// @ts-expect-error not a Client method
-const bad: LucidaCommand = ["nope", 1];
-void bad;
+type Assignable<T, U> = [T] extends [U] ? true : false;
+// "nope" is not a Client method, so the tuple must not be a LucidaCommand.
+const unknownMethodRejected: Assignable<["nope", 1], LucidaCommand> = false;
+void unknownMethodRejected;

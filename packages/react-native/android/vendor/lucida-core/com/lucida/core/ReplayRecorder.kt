@@ -15,7 +15,8 @@ package com.lucida.core
  * [minDurationMs] holds chunks back, [useRemoteConfig] fetches `GET /v1/config`, [linkedFlag] starts recording only while that
  * flag is on, [screenAllowList]/[screenDenyList] pick screens (deny wins; empty allow = all). [maskScreens] (P-M17, `*` wildcard,
  * case-insensitive) and [maskTextPatterns] (P-M46 regular expressions) add to the project's lists; [captureDeadSwipes] sends
- * `$dead_swipe` for swipes that changed nothing.
+ * `$dead_swipe` for swipes that changed nothing. [captureNetwork] and [captureLogs] turn on replay-only network and console
+ * entries ([network], [log]); [maskLogs] withholds log text.
  */
 data class ReplayOptions(
     val sampleRate: Double = 1.0,
@@ -28,6 +29,9 @@ data class ReplayOptions(
     val maskScreens: List<String> = emptyList(),
     val maskTextPatterns: List<String> = emptyList(),
     val captureDeadSwipes: Boolean = true,
+    val captureNetwork: Boolean = false,
+    val captureLogs: Boolean = false,
+    val maskLogs: Boolean = true,
 )
 
 class ReplayRecorder(
@@ -70,13 +74,16 @@ class ReplayRecorder(
     /** Project trigger groups; empty until the remote config loads (or when the project has none). */
     @Volatile private var triggers = ReplayTriggers(emptyList())
 
+    /** Inputs seen before the groups load; replayed into them by [loadRemote]. */
+    private val early = EarlyTriggerInputs()
+
     init {
         core.onCaptured { e ->
             val name = e["event"] as? String ?: return@onCaptured
-            @Suppress("UNCHECKED_CAST")
-            val props = e["properties"] as? Obj ?: emptyMap()
+            val props = asObj(e["properties"]) ?: emptyMap()
             if (name == "\$screen") (props["\$screen_name"] as? String)?.let { triggers.screen(it) }
             triggers.event(name, props)
+            early.event(props["\$session_id"] as? String, name, props)
         }
     }
 
@@ -131,7 +138,9 @@ class ReplayRecorder(
         val rc = RemoteReplayConfig.parse(r.body) ?: return
         patterns = ReplayMasking.compile(options.maskTextPatterns + rc.maskTextPatterns)
         remote = rc
-        triggers = ReplayTriggers(rc.triggerGroups)
+        val loaded = ReplayTriggers(rc.triggerGroups)
+        triggers = loaded
+        early.drainInto(loaded, core.session.touch())  // after the swap: an input racing it is fed twice, never lost
     }
 
     /** P-M17: the local list plus the project's `replay_mask_screens`. */
@@ -185,6 +194,7 @@ class ReplayRecorder(
     fun screen(root: ViewNode, screen: String, width: Int, height: Int, frame: ScreenshotFrame? = null) {
         currentScreen = screen
         triggers.screen(screen)
+        early.screen(null, screen)
         if (!isActive) return
         screenAllowed = ReplayPolicy.screenAllowed(screen, options.screenAllowList, options.screenDenyList)
         if (!screenAllowed) {
@@ -212,6 +222,25 @@ class ReplayRecorder(
         val s = snapshot ?: return
         if (!enabled || !screenAllowed) return
         buf.add(Wireframe.tap(s, x, y, core.clock.nowMs()))
+        sealIfFull()
+    }
+
+    /** A finished HTTP request for replay (opt-in [ReplayOptions.captureNetwork]); the SDK's own host is skipped. */
+    fun network(method: String, url: String, status: Int, startMs: Long, durationMs: Long, type: String = "okhttp") {
+        if (options.captureNetwork && !ReplayTelemetry.isOwn(url, core.host)) {
+            telemetry("network", ReplayTelemetry.network(method, url, status, startMs, durationMs, type))
+        }
+    }
+
+    /** A log line for replay (opt-in [ReplayOptions.captureLogs]); [level] is `log`, `info`, `warn` or `error`. */
+    fun log(level: String, line: String) {
+        if (options.captureLogs) telemetry("console", ReplayTelemetry.console(level, line, options.maskLogs))
+    }
+
+    @Synchronized
+    private fun telemetry(tag: String, payload: Obj) {
+        if (snapshot == null || !enabled || !screenAllowed) return
+        buf.add(ReplayTelemetry.event(tag, payload, core.clock.nowMs()))
         sealIfFull()
     }
 

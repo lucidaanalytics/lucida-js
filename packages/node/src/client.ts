@@ -12,7 +12,7 @@ import type { FlagDetails, FlagOptions } from "./flags.js";
 import { LruSet } from "./lru.js";
 import { nodeTransport } from "./transport.js";
 
-export const LIB_VERSION = "0.1.6";
+export const LIB_VERSION = "0.1.7";
 const LIB = "lucida-node";
 const MAX_BATCH = 1000;
 
@@ -113,6 +113,11 @@ export interface CaptureInput {
   processPersonProfile?: boolean;
   /** Overrides the client default for this event. */
   disableGeoip?: boolean;
+  /**
+   * `"exempt"`: first-party business data that the project's server-event consent gate never drops (sends
+   * `$consent_exempt: true`, honored only for secret-key events). Use it for events with no person consent behind them.
+   */
+  consent?: "exempt";
   /** @internal identify/groupIdentify dedupe key, released again when the batch is dropped. */
   identityKey?: string;
 }
@@ -250,6 +255,7 @@ export class Lucida {
       ...i.properties,
       ...(personless ? { $process_person_profile: false } : {}),
       ...((i.disableGeoip ?? this.cfg.disableGeoip) ? { $geoip_disable: true } : {}),
+      ...(i.consent === "exempt" ? { $consent_exempt: true } : {}),
       $lib: LIB,
       $lib_version: LIB_VERSION,
     };

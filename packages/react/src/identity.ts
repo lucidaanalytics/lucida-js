@@ -8,13 +8,16 @@ import { useEffect, useRef } from "react";
  */
 export function useIdentityTransition(client: Client | null, id?: string | null, props?: Record<string, unknown>): void {
   const prev = useRef<string | null>(null);
+  // Latest props live in a ref so a props-only change does not re-run the identify effect.
+  const latestProps = useRef(props);
+  useEffect(() => {
+    latestProps.current = props;
+  }, [props]);
   useEffect(() => {
     if (!client) return;
     const next = id || null;
-    if (next && next !== prev.current) client.identify(next, props);
+    if (next && next !== prev.current) client.identify(next, latestProps.current);
     else if (!next && prev.current) client.reset();
     prev.current = next;
-    // props are read when the id changes, not on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, id]);
 }

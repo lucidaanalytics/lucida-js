@@ -98,6 +98,12 @@ event with `$install_store` only. Disable with `installAttribution: false`. The 
   Text-field values are never read. `$rageclick` fires after repeated taps.
 - Replay privacy: `replay: { maskText, maskAllTextInputs, maskAllImages, maskSandboxedViews, sampleRate, throttleMs }` (the native modules receive the mask flags),
   `client.replay.start()/stop()/isRecording()`.
+- Replay network and console (opt-in, replay-only): `replay: { captureNetwork: true, captureLogs: true, maskLogs: true }` wraps
+  `fetch`, `XMLHttpRequest` and `console` while the recorder runs. Entries carry method, redacted URL (query values dropped),
+  status and timing, never headers or bodies; console text is withheld while `maskLogs` is on; Lucida's own host is skipped.
+- Trigger groups: the project's `replay_trigger_groups` (screen patterns, events, event property filters, flag, per-group
+  sample rate and minimum duration) gate recording the same way as the browser, iOS and Android SDKs (shared vectors in
+  `testdata/replay/trigger_groups.json`). Events captured before `GET /v1/config` arrives count for the current session.
 
 Not built: push registration (needs a scope decision).
 

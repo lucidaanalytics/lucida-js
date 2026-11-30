@@ -106,11 +106,11 @@ describe("defaultProperties and maxQueueSize (LC-DX-68)", () => {
       { distinctId: "u", event: "drop" },
     ]);
     await l.importEvents([{ distinctId: "u", event: "plain" }], { raw: true });
-    const [a, b] = g.events() as [Record<string, any>, Record<string, any>]; // eslint-disable-line
+    const [a, b] = g.events();
     expect(g.events()).toHaveLength(2);
-    expect(a.properties).toMatchObject({ env: "prod", region: "eu", hooked: 1 });
-    expect(b.properties.hooked).toBeUndefined();
-    expect(b.properties.env).toBeUndefined();
+    expect(a!.properties).toMatchObject({ env: "prod", region: "eu", hooked: 1 });
+    expect(b!.properties.hooked).toBeUndefined();
+    expect(b!.properties.env).toBeUndefined();
     await l.shutdown();
   });
 });

@@ -94,6 +94,7 @@ final class FlagsService: @unchecked Sendable {
         let (pp, gp) = lock.locked { (personProps, groupProps) }
         if !pp.isEmpty { ctx.personProperties = (ctx.personProperties ?? [:]).merging(pp) { _, n in n } }
         if !gp.isEmpty { ctx.groupProperties = gp }
+        if ctx.deviceId == nil, core.consent.analytics { ctx.deviceId = core.deviceId }
         var v: [String: FlagValue] = [:]
         var p: [String: JSONValue] = [:]
         var server = false
@@ -119,16 +120,17 @@ final class FlagsService: @unchecked Sendable {
         struct Req: Encodable {
             let api_key: String; let distinct_id: String; let groups: [String: String]; let person_properties: Props
             let group_properties: [String: Props]?; let evaluation_contexts: [String]?
-            let anon_distinct_id: String?
+            let anon_distinct_id: String?; let device_id: String
         }
         let (pp, gp) = lock.locked { (personProps, groupProps) }
         let ctxs = config.flagOptions.evaluationContexts
         guard let body = try? JSONEncoder().encode(Req(
             api_key: config.apiKey, distinct_id: core.distinctId, groups: core.groups ?? [:], person_properties: pp,
             group_properties: gp.isEmpty ? nil : gp, evaluation_contexts: ctxs.isEmpty ? nil : ctxs,
-            anon_distinct_id: core.anonDistinctId)) else { return }
+            anon_distinct_id: core.anonDistinctId, device_id: core.deviceId)) else { return }
         let r = await config.transport.send(HTTPRequest(
-            url: config.apiHost.appendingPathComponent("v1/flags"), headers: ["Content-Type": "application/json"], body: body))
+            url: config.apiHost.appendingPathComponent("v1/flags"),
+            headers: ["Content-Type": "application/json", "User-Agent": "\(libName)/\(libVersion)"], body: body))
         guard (200..<300).contains(r.status), let j = try? JSONDecoder().decode([String: JSONValue].self, from: r.body) else {
             let had = lock.locked { loaded }
             notify(had ? .stale : .error)

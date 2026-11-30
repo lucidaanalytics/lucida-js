@@ -10,7 +10,7 @@ import type { CookieOptions } from "./storage.js";
 export type Persistence = "cookie" | "localStorage" | "sessionStorage" | "localStorage+cookie" | "memory" | "none";
 
 /** Modules the classic script (`lucida.js`) can load from `assetHost` (see the SDK pinning help page). */
-export type LazyModuleName = "replay" | "heatmaps" | "forms" | "toolbar" | "guides" | "inspector" | "experiments" | "early-access" | "consent";
+export type LazyModuleName = "replay" | "heatmaps" | "forms" | "toolbar" | "guides" | "inspector" | "experiments" | "early-access" | "consent" | "site-apps";
 
 export interface StorageConfig {
   persistence?: Persistence;
@@ -149,4 +149,13 @@ export interface ClientExtras {
   clearConsent(): void;
   /** Called with every captured event after the consent gate and `beforeSend`; returns the unsubscribe. */
   onEvent(cb: (event: WireEvent) => void): () => void;
+}
+
+/** One site destination (allowlisted vendor tag) or site app (custom JS served by GET /v1/site-app.js). */
+export interface SiteAppConfig {
+  id: string;
+  kind: "site_destination" | "site_app";
+  template: string;
+  inputs: Record<string, unknown>;
+  consent_category: "analytics" | "marketing";
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createClient } from "./client.js";
 import type { FlagValue, NativeClient, NativeConfig } from "./types.js";
@@ -23,13 +23,18 @@ export interface LucidaProviderProps {
 export function LucidaProvider({ client: given, apiKey, options, children }: LucidaProviderProps) {
   const [client, setClient] = useState<NativeClient | null>(given ?? null);
   const [flags, setFlags] = useState<Flags>({});
+  // Options are read when the client is created: a new client per render would re-fire lifecycle events.
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
 
   useEffect(() => {
     if (given) return setClient(given);
     if (!apiKey) return;
     let alive = true;
     let owned: NativeClient | undefined;
-    void createClient(apiKey, options).then((c) => {
+    void createClient(apiKey, optionsRef.current).then((c) => {
       owned = c;
       if (alive) setClient(c);
       else void c.shutdown();
@@ -38,8 +43,6 @@ export function LucidaProvider({ client: given, apiKey, options, children }: Luc
       alive = false;
       void owned?.shutdown();
     };
-    // options are read once: a new client per render would re-fire lifecycle events
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [given, apiKey]);
 
   useEffect(() => client?.onFlags((f) => setFlags(f)), [client]);

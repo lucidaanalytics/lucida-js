@@ -133,3 +133,22 @@ final class ReplayTriggers {
         return fired
     }
 }
+
+/// Events captured before the remote config (and its trigger groups) arrived. They are replayed into the groups once
+/// those load, when they belong to the session current at that moment. At most `cap`; collecting stops at the first drain.
+struct EarlyTriggerEvents {
+    private var events: [(sid: String?, name: String, props: Props)] = []
+    private var closed = false
+    let cap = 100
+
+    mutating func add(_ name: String, _ props: Props) {
+        guard !closed, events.count < cap else { return }
+        events.append((props["$session_id"]?.stringValue, name, props))
+    }
+
+    mutating func drain(into triggers: ReplayTriggers, sessionId: String) {
+        for e in events where e.sid == nil || e.sid == sessionId { triggers.event(e.name, e.props) }
+        events = []
+        closed = true
+    }
+}

@@ -2,7 +2,8 @@
 
 export type FilterOpV2 =
   | "icontains" | "not_icontains" | "starts_with" | "not_starts_with" | "ends_with" | "not_ends_with"
-  | "between" | "not_between" | "is_date_before" | "is_date_after"
+  | "between" | "not_between" | "is_date_before" | "is_date_after" | "is_date_exact"
+  | "icontains_multi" | "not_icontains_multi"
   | "semver_eq" | "semver_neq" | "semver_gt" | "semver_gte" | "semver_lt" | "semver_lte"
   | "semver_tilde" | "semver_caret" | "semver_wildcard";
 
@@ -88,10 +89,17 @@ export function matchV2(op: string, prop: unknown, want: unknown, nowMs: number,
       if (typeof lo !== "number" || typeof hi !== "number") return false;
       return (x >= lo && x <= hi) === (op === "between");
     }
-    case "is_date_before": case "is_date_after": {
+    case "icontains_multi": case "not_icontains_multi": {
+      if (typeof prop !== "string" || !Array.isArray(want) || want.length === 0) return false;
+      const s = prop.toLowerCase();
+      const any = want.some((w) => typeof w === "string" && s.includes(w.toLowerCase()));
+      return any === (op === "icontains_multi");
+    }
+    case "is_date_before": case "is_date_after": case "is_date_exact": {
       const p = instant(prop, nowMs, false);
       const w = instant(want, nowMs, true);
       if (p === undefined || w === undefined) return false;
+      if (op === "is_date_exact") return Math.floor(p / 86_400_000) === Math.floor(w / 86_400_000);
       return op === "is_date_before" ? p < w : p > w;
     }
     case "semver_eq": case "semver_neq": case "semver_gt": case "semver_gte": case "semver_lt": case "semver_lte": {

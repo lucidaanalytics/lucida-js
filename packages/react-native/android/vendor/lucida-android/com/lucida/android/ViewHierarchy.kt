@@ -49,6 +49,12 @@ data class ReplayConfig(
     val maskTextPatterns: List<String> = emptyList(),
     /** `$dead_swipe` when a swipe of 48 dp or more changed nothing on screen (needs [captureTouches]). */
     val captureDeadSwipes: Boolean = true,
+    /** Replay-only network entries from [LucidaOkHttpInterceptor] (method, redacted URL, status, timing; no headers or bodies). */
+    val captureNetwork: Boolean = false,
+    /** Replay-only console entries from [LucidaLog]. */
+    val captureLogs: Boolean = false,
+    /** Withhold log text (the level is kept). */
+    val maskLogs: Boolean = true,
 )
 
 enum class ReplayMode { WIREFRAME, SCREENSHOT }

@@ -6,10 +6,10 @@ import type { CanvasMaskRule } from "./replay/canvas.js";
 import type { BeforeSend, PersonProfiles } from "./policy.js";
 import type { RateLimitConfig } from "./ratelimit.js";
 import type { UrlPrivacy } from "./url-privacy.js";
-import type { AutocaptureConfig, ClientExtras, DeliveryConfig, InitConfig, StorageConfig } from "./config-types.js";
+import type { AutocaptureConfig, ClientExtras, DeliveryConfig, InitConfig, SiteAppConfig, StorageConfig } from "./config-types.js";
 import type { RecommendationOptions, Recommendations, RecsService } from "./recs/index.js";
 
-export type { AutocaptureConfig, ClientExtras, DeliveryConfig, FrustrationConfig, InitConfig, LazyModuleName, Persistence, StorageConfig } from "./config-types.js";
+export type { AutocaptureConfig, ClientExtras, DeliveryConfig, FrustrationConfig, InitConfig, LazyModuleName, Persistence, SiteAppConfig, StorageConfig } from "./config-types.js";
 
 /** The part of a Watchtower browser client the link uses (`@watchtowerobservability/browser` `setAttribute`). */
 export interface WatchtowerLike {
@@ -249,6 +249,8 @@ export interface RemoteConfig {
   respect_gpc?: boolean;
   consent_country?: string;
   consent_region?: string;
+  /** Enabled site destinations and site apps (LC-INT-99), run by the `site-apps` module after consent. */
+  site_apps?: SiteAppConfig[];
   [k: string]: unknown;
 }
 

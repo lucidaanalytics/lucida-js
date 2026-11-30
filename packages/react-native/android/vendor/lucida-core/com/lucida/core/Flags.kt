@@ -31,10 +31,8 @@ class Flags(
         core.storage.get(CACHE)?.let { raw ->
             runCatching {
                 val j = Json.decodeObj(raw)
-                @Suppress("UNCHECKED_CAST")
-                values = LinkedHashMap(j["values"] as Obj)
-                @Suppress("UNCHECKED_CAST")
-                payloads = LinkedHashMap(j["payloads"] as Obj)
+                values = LinkedHashMap(asObj(j["values"]) ?: error("cached flags have no values"))
+                payloads = LinkedHashMap(asObj(j["payloads"]) ?: error("cached flags have no payloads"))
             }
         }
     }
@@ -91,22 +89,23 @@ class Flags(
         defs = d
     }
 
-    private fun context(): Obj = buildMap {
+    private fun context(deviceId: String?): Obj = buildMap {
         put("distinct_id", core.distinctId)
         put("groups", core.groups ?: emptyMap<String, String>())
         put("person_properties", LinkedHashMap(personProps))
         if (groupProps.isNotEmpty()) put("group_properties", LinkedHashMap(groupProps))
         put("device_properties", deviceProperties)
         appVersion?.let { put("app_version", it) }
+        deviceId?.let { put("device_id", it) }
     }
 
     /** Local pass; true when the server must decide (or there are no definitions). */
-    @Synchronized private fun evalLocal(): Boolean {
+    @Synchronized private fun evalLocal(deviceId: String?): Boolean {
         if (defs.isEmpty()) return true
         var server = false
         val v = LinkedHashMap<String, Any?>()
         val p = LinkedHashMap<String, Any?>()
-        evaluateAll(defs, context()).forEach { (k, r) ->
+        evaluateAll(defs, context(deviceId)).forEach { (k, r) ->
             if (requiresServer(r)) server = true
             else {
                 v[k] = r["value"]
@@ -122,7 +121,9 @@ class Flags(
 
     fun reload() {
         val mine = synchronized(this) { ++seq }
-        if (!evalLocal()) {
+        // read outside the Flags lock: Core.deviceId locks Core, and capture holds Core while the enricher locks Flags
+        val deviceId = if (core.consent.has("analytics")) core.deviceId else null
+        if (!evalLocal(deviceId)) {
             publish()
             return
         }
@@ -132,13 +133,15 @@ class Flags(
                 put("api_key", core.cfg.apiKey)
                 put("distinct_id", core.distinctId)
                 core.anonDistinctId?.let { put("anon_distinct_id", it) }
+                put("device_id", core.deviceId)
                 put("groups", core.groups ?: emptyMap<String, String>())
                 put("person_properties", synchronized(this@Flags) { LinkedHashMap(personProps) })
                 synchronized(this@Flags) { if (groupProps.isNotEmpty()) put("group_properties", LinkedHashMap(groupProps)) }
                 if (options.evaluationContexts.isNotEmpty()) put("evaluation_contexts", options.evaluationContexts)
             },
         )
-        val r = core.cfg.http.send("POST", "${core.host}/v1/flags", body, mapOf("Content-Type" to "application/json"))
+        val headers = mapOf("Content-Type" to "application/json", "User-Agent" to "${core.cfg.libName}/${core.cfg.libVersion}")
+        val r = core.cfg.http.send("POST", "${core.host}/v1/flags", body, headers)
         val j = (if (r.status in 200..299) runCatching { Json.decodeObj(r.body) }.getOrNull() else null)
         if (j == null) {
             fail()

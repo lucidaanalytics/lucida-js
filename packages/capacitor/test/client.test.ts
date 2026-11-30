@@ -25,7 +25,7 @@ describe("capacitor client: consent", () => {
     expect(sent.map((e) => e.event)).toEqual(["$opt_in", "after"]);
     expect(data.get("lucida.lc_consent")).toContain('"analytics":true');
     expect(data.has("lucida.lc_identity")).toBe(true);
-    expect(fetchUrls).toContain("https://ingest.test/v1/flags");
+    expect(fetchUrls).toContain("https://ingest.test/v1/flags?lib=lucida-capacitor");
   });
 
   it("opt_out (default) captures right away", async () => {
@@ -130,7 +130,7 @@ describe("capacitor client: wire format and flush", () => {
     let online = false;
     const delivered: string[] = [];
     const fetchImpl = (async (url: string, init?: { body?: string }) => {
-      if (url.endsWith("/v1/flags")) return { ok: true, status: 200, json: async () => ({ flags: {} }) };
+      if (url.includes("/v1/flags")) return { ok: true, status: 200, json: async () => ({ flags: {} }) };
       if (!online) throw new Error("offline");
       delivered.push(init?.body ?? "");
       return { ok: true, status: 200 };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { captureImmediate } from "../src/index.js";
+import { captureImmediate, Lucida } from "../src/index.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -66,6 +66,29 @@ describe("captureImmediate", () => {
     const { Lucida } = await import("../src/index.js");
     const c = new Lucida(undefined, { testMode: { fixture: { flags: [] } } as never });
     expect((c as unknown as { apiKey: string }).apiKey).toBe("new");
+    await c.shutdown();
+  });
+});
+
+describe('consent: "exempt"', () => {
+  it("captureImmediate sends a denied-cookie event as exempt, and without a cookie sends it unstamped", async () => {
+    const f = vi.fn(async () => new Response("", { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    const exempt = await captureImmediate({ ...ev, consent: "exempt" }, { apiKey: "k", consentFromCookies: "lc_consent=denied" });
+    expect(exempt.ok).toBe(true);
+    const sent = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).batch[0];
+    expect(sent.properties.$consent_exempt).toBe(true);
+    expect(sent.properties.$consent_analytics).toBeUndefined();
+    await captureImmediate(ev, { apiKey: "k" });
+    const plain = JSON.parse((f.mock.calls[1] as unknown as [string, RequestInit])[1].body as string).batch[0];
+    expect(plain.properties.$consent_exempt).toBeUndefined();
+    expect(plain.properties.$consent_analytics).toBeUndefined();
+  });
+  it("client.capture stamps $consent_exempt only when asked", async () => {
+    const c = new Lucida("lc_pk_x", { testMode: { fixture: [] } });
+    c.capture({ event: "invoice_paid", distinctId: "org_1", consent: "exempt" });
+    c.capture({ event: "page", distinctId: "u1" });
+    expect(c.captured.map((e) => e.properties.$consent_exempt)).toEqual([true, undefined]);
     await c.shutdown();
   });
 });

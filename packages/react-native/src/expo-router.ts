@@ -9,6 +9,6 @@ export function useExpoRouterScreens(client: Pick<NativeClient, "screen"> | null
   const segments = useSegments() as string[];
   const track = useRef<ReturnType<typeof expoRouterScreens> | null>(null);
   if (client && !track.current) track.current = expoRouterScreens(client);
-  const key = segments.join("/");
-  useEffect(() => track.current?.(segments), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The tracker skips consecutive repeats, so a new segments array with the same route sends nothing.
+  useEffect(() => track.current?.(segments), [segments]);
 }

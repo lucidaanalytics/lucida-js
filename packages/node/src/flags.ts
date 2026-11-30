@@ -32,6 +32,8 @@ interface Resolved {
   requestId?: string;
   reason: string;
   conditionIndex: number;
+  /** `holdout-<id>` when the server held this unit out: exposures report it so results show the holdout arm. */
+  heldOut?: string;
 }
 
 /** A flag read with the evidence behind it (`getFeatureFlagDetails`). */
@@ -110,7 +112,7 @@ export class ServerFlags {
     try {
       const r = await this.d.fetch(`${this.d.host}/v1/flags`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "User-Agent": "lucida-node" },
         signal: AbortSignal.timeout(this.d.timeoutMs),
         body: JSON.stringify({
           api_key: this.d.apiKey,
@@ -138,6 +140,7 @@ export class ServerFlags {
           reason: f.reason ?? "",
           conditionIndex: f.condition_index ?? -1,
           ...(j.request_id ? { requestId: j.request_id } : {}),
+          ...(f.reason === "holdout" && f.variant?.startsWith("holdout-") ? { heldOut: f.variant } : {}),
         });
       }
     } catch (e) {
@@ -182,7 +185,7 @@ export class ServerFlags {
     if (r.reason === "fallback" || !this.seen.add(`${id}\0${key}\0${String(r.value)}`)) return;
     const props: Props = {
       $feature_flag: key,
-      $feature_flag_response: r.value,
+      $feature_flag_response: r.heldOut ?? r.value,
       locally_evaluated: r.locally,
       ...(r.requestId ? { $feature_flag_request_id: r.requestId } : {}),
     };

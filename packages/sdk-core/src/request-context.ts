@@ -5,15 +5,18 @@ export const DISTINCT_ID_HEADER = "X-Lucida-Distinct-Id";
 export const SESSION_ID_HEADER = "X-Lucida-Session-Id";
 
 const MAX_LEN = 1000;
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f]/g;
+/** ASCII control characters: C0 (0x00-0x1f) and DEL (0x7f). */
+const isControl = (ch: string): boolean => {
+  const code = ch.charCodeAt(0);
+  return code <= 0x1f || code === 0x7f;
+};
 
 /**
  * Header value hygiene: strips ASCII control characters, trims, caps at 1000 chars; empty -> undefined.
  * These headers are client-controlled: use them to stitch analytics, never for authentication or authorisation.
  */
 export function cleanHeader(v: string | null | undefined): string | undefined {
-  const s = (v ?? "").replace(CONTROL, "").trim().slice(0, MAX_LEN);
+  const s = Array.from(v ?? "").filter((ch) => !isControl(ch)).join("").trim().slice(0, MAX_LEN);
   return s === "" ? undefined : s;
 }
 

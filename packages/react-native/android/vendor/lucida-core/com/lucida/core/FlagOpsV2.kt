@@ -93,10 +93,22 @@ internal fun matchV2(op: String, prop: Any?, want: Any?, now: Instant): Boolean 
         if (x == null || want !is List<*> || want.size != 2 || want[0] !is Number || want[1] !is Number) false
         else (x >= (want[0] as Number).toDouble() && x <= (want[1] as Number).toDouble()) == (op == "between")
     }
-    "is_date_before", "is_date_after" -> {
+    "is_date_before", "is_date_after", "is_date_exact" -> {
         val p = instant(prop, now, false)
         val w = instant(want, now, true)
-        if (p == null || w == null) false else if (op == "is_date_before") p.isBefore(w) else p.isAfter(w)
+        when {
+            p == null || w == null -> false
+            op == "is_date_exact" -> p.epochSecond.floorDiv(86_400L) == w.epochSecond.floorDiv(86_400L)
+            op == "is_date_before" -> p.isBefore(w)
+            else -> p.isAfter(w)
+        }
+    }
+    "icontains_multi", "not_icontains_multi" -> {
+        if (prop !is String || want !is List<*> || want.isEmpty()) false
+        else {
+            val lower = prop.lowercase()
+            want.any { it is String && lower.contains(it.lowercase()) } == (op == "icontains_multi")
+        }
     }
     "semver_eq", "semver_neq", "semver_gt", "semver_gte", "semver_lt", "semver_lte" -> {
         val c = cmpVersion(prop, want)

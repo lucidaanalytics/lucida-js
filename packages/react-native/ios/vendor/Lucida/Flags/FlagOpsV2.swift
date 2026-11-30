@@ -141,9 +141,15 @@ enum FlagOpsV2 {
             guard let x = toFloat(prop), case .array(let b)? = want, b.count == 2,
                   case .number(let lo) = b[0], case .number(let hi) = b[1] else { return false }
             return (x >= lo && x <= hi) == (op == "between")
-        case "is_date_before", "is_date_after":
+        case "is_date_before", "is_date_after", "is_date_exact":
             guard let p = instant(prop, now, rel: false), let w = want.flatMap({ instant($0, now, rel: true) }) else { return false }
+            if op == "is_date_exact" { return (p / 86_400).rounded(.down) == (w / 86_400).rounded(.down) }
             return op == "is_date_before" ? p < w : p > w
+        case "icontains_multi", "not_icontains_multi":
+            guard case .string(let s) = prop, case .array(let list)? = want, !list.isEmpty else { return false }
+            let lower = s.lowercased()
+            let found = list.contains { item in item.stringValue.map { lower.contains($0.lowercased()) } ?? false }
+            return found == (op == "icontains_multi")
         case "semver_eq", "semver_neq", "semver_gt", "semver_gte", "semver_lt", "semver_lte":
             guard let c = cmp(prop, want) else { return false }
             switch op {

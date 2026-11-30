@@ -26,6 +26,7 @@
     "./guides": "./src/guides/index.ts",
     "./experiments": "./src/experiments/index.ts",
     "./early-access": "./src/early-access/index.ts",
+    "./site-apps": "./src/site-apps/index.ts",
     "./webmcp": "./src/webmcp/index.ts",
     "./recommendations": "./src/recs/index.ts",
     "./package.json": "./package.json"
@@ -97,6 +98,10 @@
       "./early-access": {
         "types": "./dist/early-access.d.ts",
         "default": "./dist/early-access.js"
+      },
+      "./site-apps": {
+        "types": "./dist/site-apps.d.ts",
+        "default": "./dist/site-apps.js"
       },
       "./webmcp": {
         "types": "./dist/webmcp.d.ts",

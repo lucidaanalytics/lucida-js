@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assignVariant, tenantBucket, tenantEvent } from "../src/index.js";
+import { assignVariant, tenantBucket, tenantEmbedToken, tenantEvent } from "../src/index.js";
 
 const X = "0190f3a0-0000-7000-8000-00000000abcd";
 
@@ -53,5 +53,26 @@ describe("tenantEvent", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
     expect(await tenantEvent({ tenantId: "t", event: "e" }, { apiKey: "k", projectId: "p" })).toEqual({ ok: false, error: "down" });
     expect((await tenantEvent({ tenantId: "t", event: "e" }, { projectId: "p", apiKey: "" })).ok).toBe(false);
+  });
+});
+
+describe("tenantEmbedToken", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("posts the tenant and options and returns absolute URLs", async () => {
+    const f = vi.fn(async () => Response.json({ token: "lc_emb_x", tenant_id: "t1", expires_at: "2026-11-29T13:00:00Z", embed_url: "/v1/embed/tenant/lc_emb_x", api_url: "/v1/public/tenant/lc_emb_x" }, { status: 201 }));
+    vi.stubGlobal("fetch", f);
+    const r = await tenantEmbedToken("t1", { apiKey: "k", projectId: "p", apiHost: "https://api.test/", allowedOrigins: ["https://app.test"], ttlSeconds: 600 });
+    expect(r).toMatchObject({ ok: true, token: "lc_emb_x", embedUrl: "https://api.test/v1/embed/tenant/lc_emb_x", apiUrl: "https://api.test/v1/public/tenant/lc_emb_x" });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.test/v1/projects/p/embed-tokens");
+    expect(JSON.parse(init.body as string)).toMatchObject({ tenant_id: "t1", ttl_seconds: 600, allowed_origins: ["https://app.test"], events: [] });
+  });
+  it("no project id: ok false and no request", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    vi.stubEnv("LUCIDA_PROJECT_ID", "");
+    expect((await tenantEmbedToken("t1", { apiKey: "k" })).ok).toBe(false);
+    expect(f).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 });

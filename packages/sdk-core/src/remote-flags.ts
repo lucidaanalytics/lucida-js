@@ -44,7 +44,7 @@ export function createRemoteFlags(d: { core: Core; fetch: typeof fetch; apiHost:
     const mine = ++seq;
     if (!core.hasConsent("analytics")) return;
     try {
-      const r = await d.fetch(`${d.apiHost}/v1/flags`, {
+      const r = await d.fetch(`${d.apiHost}/v1/flags?lib=${encodeURIComponent(core.libraryName)}`, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: JSON.stringify({

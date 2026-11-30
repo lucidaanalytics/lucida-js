@@ -43,8 +43,7 @@ class EventQueue(
 
     init {
         store.get(KEY)?.let { raw ->
-            @Suppress("UNCHECKED_CAST")
-            runCatching { (Json.decode(raw) as List<Obj>) }.getOrNull()?.let(items::addAll)
+            runCatching { asObjList(Json.decode(raw)) }.getOrNull()?.let(items::addAll)
         }
     }
 

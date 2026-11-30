@@ -148,7 +148,7 @@ export function createFlags(d: FlagsDeps): FlagsService {
         if (mine !== seq) return resolve();
         d.fetch(`${d.apiHost}/v1/flags`, {
           method: "POST",
-          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          headers: { "Content-Type": "text/plain;charset=UTF-8", "User-Agent": "lucida-react-native" },
           body: JSON.stringify({ api_key: d.apiKey, ...(core.distinctId ? { distinct_id: core.distinctId } : {}),
             ...(core.anonDistinctId ? { anon_distinct_id: core.anonDistinctId } : {}), groups: core.groups ?? {},
             person_properties: flagPersonProps(),
