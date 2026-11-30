@@ -53,12 +53,10 @@ jobs:
               if (bad.length || !m.LucidaProvider) process.exit(1);
             }'
           # experiments
-          for v in C D; do
-            rm -rf "../app$v"; cp -r . "../app$v"; f="../app$v/node_modules/@lucida-analytics/next/dist/client.js"
-            if [ $v = C ]; then node -e 'const fs=require("fs");const f=process.argv[1];let s=fs.readFileSync(f,"utf8");s=s.replace(/import \{[^}]*\} from "@lucida-analytics\/react";\n(?=[\s\S]*export \{)/g,(m)=>m.includes("LucidaProvider,")&&m.includes("useLucida,")?"":m);s=s.replace(/export \{[\s\S]*?\};/, (m)=>"export { LucidaNextProvider, LucidaRouteViews };");fs.writeFileSync(f,s)' "$f"; fi
-            if [ $v = D ]; then printf '"use client";\nexport function LucidaNextProvider({ children }) { return children; }\nexport function LucidaRouteViews() { return null; }\n' > "$f"; fi
-            tail -3 "$f"
-            (set +e; cd "../app$v"; npx next build > build.log 2>&1; echo "variant $v exit $?"; grep -E "\[wrap\]" build.log | head -1)
+          for v in E; do
+            rm -rf "../app$v"; cp -r . "../app$v"; d="../app$v/node_modules/@lucida-analytics/next"
+            mv "$d/dist" "$d/lib"; sed -i 's#\./dist/#./lib/#g' "$d/package.json"; grep -o '"./client":{[^}]*}' "$d/package.json" || grep -n client "$d/package.json" | head -3
+            (set +e; cd "../app$v"; rm -rf .next; npx next build > build.log 2>&1; echo "variant $v exit $?"; grep -E "\[wrap\]" build.log | head -1)
           done
           npx next build || {
             # Diagnostic on failure: how webpack emitted the client entry in the server bundles.
