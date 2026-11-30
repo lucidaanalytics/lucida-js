@@ -38,5 +38,16 @@ jobs:
           cp -r .github/next14 "$app"
           cd "$app"
           npm init -y > /dev/null
-          npm install --no-audit --no-fund next@14.2 react@18 react-dom@18 @types/react@18 @types/node@22 typescript@5 "$RUNNER_TEMP"/tgz/*.tgz
+          t="$RUNNER_TEMP/tgz"
+          npm install --no-audit --no-fund next@14.2 react@18 react-dom@18 @types/react@18 @types/node@22 typescript@5 \
+            "$t"/lucida-analytics-next-*.tgz "$t"/lucida-analytics-react-[0-9]*.tgz "$t"/lucida-analytics-browser-*.tgz \
+            "$t"/lucida-analytics-node-*.tgz "$t"/lucida-analytics-sdk-core-*.tgz
+          # Every export of the packed client entries resolves (an undefined one renders as "Element type is invalid").
+          node --input-type=module -e '
+            for (const id of ["@lucida-analytics/react", "@lucida-analytics/next/client"]) {
+              const m = await import(id);
+              const bad = Object.keys(m).filter((k) => m[k] === undefined);
+              console.log(id, Object.keys(m).length, "exports", bad.length ? "UNDEFINED: " + bad.join(", ") : "ok");
+              if (bad.length || !m.LucidaProvider) process.exit(1);
+            }'
           npx next build
