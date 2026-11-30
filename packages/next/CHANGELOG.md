@@ -4,6 +4,8 @@ Built from the git history of `sdks/next` and its version bumps.
 
 ## 0.1.8 (2026-11-29)
 
+Upgrade note: 0.1.8 needs `@lucida-analytics/browser` ^0.1.19 (its peer dependency), so upgrade both together (`npm i @lucida-analytics/next@0.1.8 @lucida-analytics/browser@0.1.19`), or npm rejects the install.
+
 Fixed:
 - `@lucida-analytics/next/client` rendered as `undefined` in Next 14 App Router builds ("Element type is invalid", "LucidaNextProvider is not exported"): Next treats any path containing `/next/dist/` as its own internals, and the package shipped `dist/client.js`. The build output is now `lib/`. Checked in CI by a real Next 14.2 `next build` that prerenders `LucidaNextProvider` and `LucidaRouteViews`.
 - `@lucida-analytics/next/client` emitted `"use client";` twice (the tsup banner on top of the entry's own directive); Next 14's client-reference transform then reported `LucidaNextProvider is not exported`. The bundle now carries it once, checked in CI by a real Next 14.2 `next build`.
