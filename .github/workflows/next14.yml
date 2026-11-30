@@ -51,6 +51,4 @@ jobs:
               console.log(id, Object.keys(m).length, "exports", bad.length ? "UNDEFINED: " + bad.join(", ") : "ok");
               if (bad.length || !m.LucidaProvider) process.exit(1);
             }'
-          # experiment: sideEffects
-          node -e 'for (const p of ["next","react"]) { const f=`node_modules/@lucida-analytics/${p}/package.json`; const j=require("./"+f); j.sideEffects=true; require("fs").writeFileSync(f, JSON.stringify(j)); }'
           npx next build

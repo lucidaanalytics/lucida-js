@@ -1,3 +1,10 @@
+import { Probe } from "./probe";
+
 export default function Page() {
-  return <main>ok</main>;
+  return (
+    <main>
+      <Probe />
+      ok
+    </main>
+  );
 }
