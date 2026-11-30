@@ -53,11 +53,11 @@ jobs:
               if (bad.length || !m.LucidaProvider) process.exit(1);
             }'
           # experiments
-          for v in A B; do
+          for v in C D; do
             rm -rf "../app$v"; cp -r . "../app$v"; f="../app$v/node_modules/@lucida-analytics/next/dist/client.js"
-            if [ $v = A ]; then sed -i 's#"next/navigation.js"#"next/navigation"#' "$f"; fi
-            if [ $v = B ]; then sed -i 's#^import { useParams, usePathname } from "next/navigation.js";#const useParams = () => ({}); const usePathname = () => "/";#' "$f"; fi
-            grep -n "navigation\|usePathname = " "$f" | head -3
+            if [ $v = C ]; then node -e 'const fs=require("fs");const f=process.argv[1];let s=fs.readFileSync(f,"utf8");s=s.replace(/import \{[^}]*\} from "@lucida-analytics\/react";\n(?=[\s\S]*export \{)/g,(m)=>m.includes("LucidaProvider,")&&m.includes("useLucida,")?"":m);s=s.replace(/export \{[\s\S]*?\};/, (m)=>"export { LucidaNextProvider, LucidaRouteViews };");fs.writeFileSync(f,s)' "$f"; fi
+            if [ $v = D ]; then printf '"use client";\nexport function LucidaNextProvider({ children }) { return children; }\nexport function LucidaRouteViews() { return null; }\n' > "$f"; fi
+            tail -3 "$f"
             (set +e; cd "../app$v"; npx next build > build.log 2>&1; echo "variant $v exit $?"; grep -E "\[wrap\]" build.log | head -1)
           done
           npx next build || {
