@@ -2,7 +2,9 @@ import { defineConfig } from "tsup";
 
 // `client` keeps the "use client" directive of its entry file (esbuild preserves an entry's directive). No banner: a
 // banner on top of it emitted the directive twice, which Next 14's client-reference transform rejects.
-const common = { format: ["esm" as const], dts: true, target: "es2022", noExternal: ["@lucida-analytics/sdk-core"] };
+// outDir lib, not dist: Next treats any module path containing `/next/dist/` as its own internals, so
+// `@lucida-analytics/next/dist/client.js` came back empty at server render ("Element type is invalid").
+const common = { format: ["esm" as const], dts: true, target: "es2022", outDir: "lib", noExternal: ["@lucida-analytics/sdk-core"] };
 export default defineConfig([
   { ...common, entry: { index: "src/index.ts", server: "src/server.ts" }, clean: true },
   { ...common, entry: { client: "src/client.tsx" } },
