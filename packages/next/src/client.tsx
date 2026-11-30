@@ -7,7 +7,14 @@ import { PAGE_PROP } from "./pages.js";
 import { LucidaPagesRouteViews, LucidaRouteViews } from "./route-views.js";
 import type { Bootstrap } from "./shared.js";
 
-export * from "@lucida-analytics/react";
+// Named, not `export *`: Next 14 rejects `export *` in a client boundary (test/client-exports.test.ts keeps the list complete).
+export {
+  LucidaProvider, useLucida, useCapture, useFeatureFlag, useFlag, useFeatureFlagVariant, useFeatureFlagPayload, useActiveFeatureFlags, useReplay,
+  useDistinctId, useSessionId, useConsent, FeatureGate, useEarlyAccess, CaptureOnViewed, Feature, useIdentityTransition, LucidaTag,
+} from "@lucida-analytics/react";
+export type {
+  LucidaProviderProps, Flags, FeatureGateProps, UseConsent, UseEarlyAccess, CaptureOnViewedProps, FeatureProps, LucidaTagProps, TagModuleName,
+} from "@lucida-analytics/react";
 export { LucidaRouteViews, LucidaPagesRouteViews } from "./route-views.js";
 export { routeTemplate } from "./route.js";
 

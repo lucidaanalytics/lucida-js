@@ -30,8 +30,9 @@ export const autocapture: Module = (host) => {
   let remoteOff = false;
   let inputsOff = false;
   if (ac !== false) {
-    // Copy: remote dead_clicks/rage_clicks false switch hints off below without touching the page's object.
-    const cfg: AutocaptureConfig = typeof ac === "object" ? { ...ac } : {};
+    // The client's live copy (never the page's object): setConfig merges into it, and the remote
+    // dead_clicks/rage_clicks switches below write to it.
+    const cfg: AutocaptureConfig = typeof ac === "object" ? ac : {};
     const on = (): boolean => !remoteOff && !(cfg.urlIgnorelist?.length && urlMatches(cfg.urlIgnorelist));
     const inputs = (): boolean => !inputsOff;
     stops.push(

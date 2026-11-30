@@ -69,7 +69,8 @@
     { "name": "lc_toolbar_session", "category": "statistics", "store": "sessionStorage", "cookie_in_combined": false, "suffixed": false, "gated_by": null, "purpose": "toolbar authorization of a signed-in teammate; written only after a toolbar token exchange" },
     { "name": "lc_toolbar_edit", "category": "statistics", "store": "sessionStorage", "cookie_in_combined": false, "suffixed": false, "gated_by": null, "purpose": "experiment being edited in the toolbar; teammates only" },
     { "name": "lc_toolbar_check", "category": "statistics", "store": "sessionStorage", "cookie_in_combined": false, "suffixed": false, "gated_by": null, "purpose": "toolbar check to run once; teammates only" },
-    { "name": "lc_toolbar_recording", "category": "statistics", "store": "sessionStorage", "cookie_in_combined": false, "suffixed": false, "gated_by": null, "purpose": "guide recording in progress in the toolbar; teammates only" }
+    { "name": "lc_toolbar_recording", "category": "statistics", "store": "sessionStorage", "cookie_in_combined": false, "suffixed": false, "gated_by": null, "purpose": "guide recording in progress in the toolbar; teammates only" },
+    { "name": "lc_toolbar_flag_compare", "category": "statistics", "store": "sessionStorage", "cookie_in_combined": false, "suffixed": false, "gated_by": null, "purpose": "flag variant comparison running in the toolbar (survives the reload between variants); teammates only" }
   ],
   "not_storage": {
     "$comment": "lc_* names the SDK source mentions that are never written to cookies or web storage: URL parameters and flag payload keys.",

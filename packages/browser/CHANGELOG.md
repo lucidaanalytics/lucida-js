@@ -2,6 +2,12 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.19 (2026-11-29)
+
+- The PostHog-parity rounds 1 and 2 (autocapture dead swipes, toolbar flag comparison, session start/end and more, see the git history).
+- `setConfig({ autocapture: {...} })` applies to running autocapture again (it had been reading a private copy).
+- `storage.json` lists `lc_toolbar_flag_compare` (sessionStorage, teammates only).
+
 ## 0.1.18 (2026-11-25)
 
 - `optIn()` / `optOut()` write the same `$consent_updated` record as the banner (`source: "api"`, including the decliner paths); repeating an already-recorded decision logs nothing.
