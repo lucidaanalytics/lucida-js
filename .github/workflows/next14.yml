@@ -42,9 +42,10 @@ jobs:
           npm install --no-audit --no-fund next@14.2 react@18 react-dom@18 @types/react@18 @types/node@22 typescript@5 \
             "$t"/lucida-analytics-next-*.tgz "$t"/lucida-analytics-react-[0-9]*.tgz "$t"/lucida-analytics-browser-*.tgz \
             "$t"/lucida-analytics-node-*.tgz "$t"/lucida-analytics-sdk-core-*.tgz
-          # Every export of the packed client entries resolves (an undefined one renders as "Element type is invalid").
+          # Every export of the packed react entry resolves (an undefined one renders as "Element type is invalid").
+          # next/client is left to next build: it imports next/navigation, which only a bundler resolves.
           node --input-type=module -e '
-            for (const id of ["@lucida-analytics/react", "@lucida-analytics/next/client"]) {
+            for (const id of ["@lucida-analytics/react"]) {
               const m = await import(id);
               const bad = Object.keys(m).filter((k) => m[k] === undefined);
               console.log(id, Object.keys(m).length, "exports", bad.length ? "UNDEFINED: " + bad.join(", ") : "ok");
