@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Depends on the workspace `@lucida-analytics/sdk-core` (published as 0.1.5, which has `startSession` / `endSession`); 0.2.4's range resolved 0.1.4, which lacks them.
+
 ## 0.2.4
 
 - Android compiles on React Native 0.80+ (tested up to 0.88): the replay module reads `reactApplicationContext.currentActivity`, since `currentActivity` on the base module is no longer a property there. Works on 0.73+ as before.
