@@ -52,6 +52,14 @@ jobs:
               console.log(id, Object.keys(m).length, "exports", bad.length ? "UNDEFINED: " + bad.join(", ") : "ok");
               if (bad.length || !m.LucidaProvider) process.exit(1);
             }'
+          # experiments
+          for v in A B; do
+            rm -rf "../app$v"; cp -r . "../app$v"; f="../app$v/node_modules/@lucida-analytics/next/dist/client.js"
+            if [ $v = A ]; then sed -i 's#"next/navigation.js"#"next/navigation"#' "$f"; fi
+            if [ $v = B ]; then sed -i 's#^import { useParams, usePathname } from "next/navigation.js";#const useParams = () => ({}); const usePathname = () => "/";#' "$f"; fi
+            grep -n "navigation\|usePathname = " "$f" | head -3
+            (cd "../app$v" && npx next build > build.log 2>&1; echo "variant $v exit $?"; grep -E "\[wrap\]" build.log | head -1)
+          done
           npx next build || {
             # Diagnostic on failure: how webpack emitted the client entry in the server bundles.
             for f in $(grep -rl "LucidaNextProvider" .next/server | head -4); do
