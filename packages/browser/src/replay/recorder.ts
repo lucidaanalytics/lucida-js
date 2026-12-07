@@ -48,7 +48,7 @@ const MARKERS: Record<string, (p: Record<string, unknown>) => Record<string, unk
   $replay_tag: (p) => ({ name: p.name }),
 };
 
-interface RrEvent {
+export interface RrEvent {
   type: number;
   timestamp?: number;
   data?: { source?: number };
@@ -68,7 +68,55 @@ export interface Recorder {
   paused(): boolean;
 }
 
-export function startRecorder(host: Host, cfg: ResolvedReplay, status: ReplayStatus, override?: ReplayStartOverride): Recorder {
+/** Most events the prelude keeps: the landing page's snapshot and its first interactions, not a long session. */
+const PRELUDE_MAX = 2000;
+const PRELUDE_MAX_MS = 30_000;
+
+/**
+ * Records the landing page while the replay config is still loading, with the strictest privacy
+ * (all text and inputs masked, media blocked), since the project's own rules are not known yet.
+ * take() stops it and hands its events to startRecorder, which sends them only if the page records.
+ */
+export function startPrelude(): { take(): RrEvent[] } {
+  const events: RrEvent[] = [];
+  let stop: (() => void) | undefined;
+  try {
+    stop =
+      record({
+        emit: (e) => void (events.length < PRELUDE_MAX && events.push(e as RrEvent)),
+        maskAllInputs: true,
+        maskInputFn: () => MASKED_INPUT,
+        maskTextSelector: "*",
+        blockSelector: "img,picture,video,audio,canvas,iframe,svg,object,embed",
+        ignoreSelector: "[data-lc-ignore]",
+        sampling: { mousemove: 50, scroll: 150, input: "last" },
+        slimDOMOptions: { script: true, comment: true, headFavicon: true, headWhitespace: true },
+      }) ?? undefined;
+  } catch {
+    /* rrweb could not start: the real recorder starts as before */
+  }
+  // A consent answer that never comes (no consent change fires) must not leave rrweb running.
+  const timer = setTimeout(() => {
+    stop?.();
+    stop = undefined;
+  }, PRELUDE_MAX_MS);
+  return {
+    take: () => {
+      clearTimeout(timer);
+      stop?.();
+      stop = undefined;
+      return events.splice(0);
+    },
+  };
+}
+
+export function startRecorder(
+  host: Host,
+  cfg: ResolvedReplay,
+  status: ReplayStatus,
+  override?: ReplayStartOverride,
+  prelude: RrEvent[] = [],
+): Recorder {
   const { core } = host;
   const base = host.config.apiHost;
   const groups = cfg.trigger_groups;
@@ -238,6 +286,8 @@ export function startRecorder(host: Host, cfg: ResolvedReplay, status: ReplaySta
 
   const begin = (): void => {
     if (stopRrweb || stopped || mute) return;
+    // The landing page recorded before the config arrived goes first (it opens with its own full snapshot).
+    for (const e of prelude.splice(0)) emit(e);
     try {
       stopRrweb = rr();
     } catch (err) {

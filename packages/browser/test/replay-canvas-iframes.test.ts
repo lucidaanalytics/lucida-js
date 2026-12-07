@@ -37,8 +37,9 @@ async function boot(cfg: ReplayConfig): Promise<Opts> {
     { persistence: "memory", apiHost: "https://ingest.test", transport: fakeTransport(), fetch: f.fn, capturePageview: false, replay: cfg },
     [replay],
   );
-  await until(() => calls.length > 0, 1500);
-  return calls[0] as Opts;
+  const real = (): Opts | undefined => calls.find((c) => c.checkoutEveryNms !== undefined); // not the pre-config prelude
+  await until(() => !!real(), 1500);
+  return real() as Opts;
 }
 const post = (origin: string, data: unknown): void => void window.dispatchEvent(new MessageEvent("message", { origin, data }));
 
@@ -74,8 +75,8 @@ describe("replay diagnostics (LC-EXP-61) and assets (LC-EXP-64)", () => {
       { persistence: "memory", apiHost: "https://ingest.test", transport: t, fetch: replayFetch({}).fn, capturePageview: false, replay: {} },
       [replay],
     );
-    await until(() => calls.length > 0, 1500);
-    expect((calls[0]!.errorHandler as (e: unknown) => boolean)(new Error("observer boom"))).toBe(true);
+    await until(() => calls.some((c) => c.checkoutEveryNms !== undefined), 1500);
+    expect((calls.find((c) => c.checkoutEveryNms !== undefined)!.errorHandler as (e: unknown) => boolean)(new Error("observer boom"))).toBe(true);
     live.capture("x");
     await live.flush();
     const p = t.events().find((e) => e.event === "x")!.properties;

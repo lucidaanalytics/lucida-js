@@ -2,6 +2,10 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.21
+
+- Replay: the first pageview is no longer lost while the replay config loads. Until the config (and the project's consent mode) answers, the landing page records into memory only, with all text and inputs masked and media blocked. It is sent ahead of the real recording only if consent and config then say this page records; otherwise it is dropped. The recorder chunk now loads alongside the config instead of after it.
+
 ## 0.1.20
 
 - Watchtower hooks: a failed `img`/`script`/`link` load is now one `$resource_error {kind, url}` per URL per page load, not a `$exception_seen`; Watchtower CSP reports are no longer recorded as `$exception_seen` (turn on `captureCspViolations` for `$csp_violation`). `$exception_seen` now means a JS error.

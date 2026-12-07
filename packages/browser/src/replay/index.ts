@@ -1,5 +1,5 @@
 import type { Module, ReplayStartOverride } from "../types.js";
-import type { Recorder } from "./recorder.js";
+import type { Recorder, RrEvent } from "./recorder.js";
 import { excludedBy, lucidaRecords, policyMatches, resolveReplay } from "./config.js";
 import { replayStatus } from "./status.js";
 import { sampled } from "./groups.js";
@@ -55,6 +55,26 @@ export const replay: Module = (host) => {
   const startUrl = location.href; // a session that starts on a never-record page is never recorded
   const consented = (): boolean => host.core.hasConsent("analytics") && host.core.hasConsent("replay");
 
+  // First pageview: until the config (and with it the project's consent mode) answers, the landing page
+  // records into memory only, everything masked. Nothing leaves the page unless consent and config then
+  // say this page records; otherwise it is dropped.
+  let prelude: Promise<{ take(): RrEvent[] } | undefined> | undefined;
+  let preludeOpen = false;
+  const openPrelude = (recorder: Promise<typeof import("./recorder.js")>): void => {
+    preludeOpen = true;
+    prelude = recorder.then(
+      (m) => (preludeOpen ? m.startPrelude() : undefined),
+      () => undefined,
+    );
+  };
+  const takePrelude = async (): Promise<RrEvent[]> => {
+    const p = prelude;
+    preludeOpen = false;
+    prelude = undefined;
+    return (await p)?.take() ?? [];
+  };
+  if (host.core.consent.resolving) openPrelude(import("./recorder.js"));
+
   /** A manual start (replay.start()) skips sampling and, when asked, triggers; consent, owner, remote kill-switch and never-record pages still apply. */
   const start = async (manual?: ReplayStartOverride, late = false): Promise<void> => {
     if (state !== "idle") return;
@@ -62,7 +82,12 @@ export const replay: Module = (host) => {
     state = "starting";
     status.status = "awaiting_config";
     const mine = ++gen;
+    // Fetch the recorder chunk alongside the config, not after it: the landing page starts recording sooner.
+    const recorder = import("./recorder.js");
+    recorder.catch(() => undefined); // an unsampled page never awaits it
+    if (!prelude) openPrelude(recorder);
     const remote = await host.loadConfig();
+    const early = await takePrelude(); // stopped here whatever the config says; sent only if this page records
     const never = policyMatches(remote?.replay_never_record, startUrl) || ((!!manual || late) && policyMatches(remote?.replay_never_record, location.href));
     const cfg = never ? null : resolveReplay(local, remote);
     if (mine !== gen) return void (state = "idle");
@@ -83,9 +108,9 @@ export const replay: Module = (host) => {
     }
     status.status = "lazy_loading";
     status.disabledReason = undefined;
-    const { startRecorder } = await import("./recorder.js");
+    const { startRecorder } = await recorder;
     if (mine !== gen) return void (state = "idle");
-    rec = startRecorder(host, cfg, status, manual);
+    rec = startRecorder(host, cfg, status, manual, early);
     state = "on";
   };
   const halt = (): void => {
@@ -118,6 +143,7 @@ export const replay: Module = (host) => {
     if (consented()) {
       if (!userStopped) void start(undefined, true); // consent granted mid-page: record this page now
     } else {
+      void takePrelude();
       halt();
       off("no_consent");
     }
@@ -127,6 +153,7 @@ export const replay: Module = (host) => {
   const detach = sw?.intercom || sw?.crisp || sw?.chatly ? attachReplayUrl(sw, () => host.client.getReplayUrl(), () => state === "on" && !rec?.paused()) : undefined;
   return () => {
     gen++;
+    void takePrelude();
     rec?.stop();
     detach?.();
   };
