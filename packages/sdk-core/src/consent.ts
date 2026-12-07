@@ -89,6 +89,11 @@ export class Consent {
   }
 
   /** The effective mode: the local one, or the geo default once resolve() applied it. */
+  /** The mode in force: the geo default once resolved (`cookieless` while that default applies), else the local mode. */
+  get effectiveMode(): ConsentMode | "cookieless" {
+    return this.geoCookieless ? "cookieless" : this.modeNow;
+  }
+
   get mode(): ConsentMode {
     return this.modeNow;
   }

@@ -46,3 +46,13 @@ export function isBotUserAgent(ua: string, extra: string[] = []): boolean {
   // "cubot" is a phone brand whose UA would otherwise match "bot".
   return NEEDLES.some((n) => l.includes(n)) && !/\bcubot\b/.test(l);
 }
+
+/** A synthetic check opts in with `?lc_allow_bot=<token>` matching the page's `allowBotToken`. */
+export function botAllowed(token: string | undefined): boolean {
+  if (!token || typeof location === "undefined") return false;
+  try {
+    return new URLSearchParams(location.search).get("lc_allow_bot") === token;
+  } catch {
+    return false;
+  }
+}

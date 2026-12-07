@@ -38,7 +38,7 @@ describe("cookielessOnReject", () => {
     expect(core.capture("before")).toBeUndefined(); // pending: nothing
     core.setConsent({ analytics: false });
     const writes = storage.writes;
-    core.capture("$pageview", {}, { $set: { plan: "pro" } });
+    core.capture("$pageview", { $pageview_id: "pv1" }, { $set: { plan: "pro" } });
     core.identify("user-1");
     core.alias("other");
     await core.flush();
@@ -46,6 +46,7 @@ describe("cookielessOnReject", () => {
     expect(ev.map((e) => e.event)).toEqual(["$pageview"]);
     expect(ev[0]).not.toHaveProperty("distinct_id");
     expect(ev[0]).not.toHaveProperty("$set");
+    for (const k of ["$session_id", "$window_id", "$pageview_id"]) expect(ev[0]!.properties).not.toHaveProperty(k); // nothing links two pages
     expect(storage.writes).toBe(writes);
 
     core.optIn();
@@ -53,6 +54,7 @@ describe("cookielessOnReject", () => {
     await core.flush();
     const after = transport.events().find((e) => e.event === "after")!;
     expect(after.distinct_id).toBe("user-1");
+    expect(after.properties).toHaveProperty("$session_id");
   });
 
   it("is off by default: a decline drops events", () => {

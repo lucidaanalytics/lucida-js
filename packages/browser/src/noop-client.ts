@@ -6,6 +6,8 @@ const empty = (): Promise<void> => Promise.resolve();
 /** Members that are not "a function returning undefined". Everything else, nested groups (replay, ai, guides...) included, is a silent no-op. */
 const FIXED: Record<string, unknown> = {
   isInternal: false,
+  isBotFiltered: () => false,
+  getConsentMode: () => "opt_in",
   hasOptedOut: () => false,
   hasOptedIn: () => false,
   consentStatus: () => "pending",

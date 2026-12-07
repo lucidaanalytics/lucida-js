@@ -1,6 +1,6 @@
 import { AgentConversation, CONSENT_KEY, Core, GatedStorage, flagEventProps, flagResult, interventionHub, offlineTransport } from "@lucida-analytics/sdk-core";
 import type { Props, Storage, Transport } from "@lucida-analytics/sdk-core";
-import { isBotUserAgent } from "./bot-ua.js";
+import { botAllowed, isBotUserAgent } from "./bot-ua.js";
 import { clickIdTracker } from "./clickids.js";
 import { captureCspViolations, cspHint } from "./csp.js";
 import { isExtensionPage, withRewrite } from "./delivery.js";
@@ -10,6 +10,7 @@ import { applyConsent } from "./consent/record.js";
 import { campaignKey, enrich, referralCode, referralOptions } from "./env.js";
 import { exposeGlobal } from "./global.js";
 import { noopClient } from "./noop-client.js";
+import { sendAnonymous } from "./anon-beacon.js";
 import { takeLinker } from "./linker.js";
 import { installPolicy } from "./policy.js";
 import { defaultUiHost } from "./ui-host.js";
@@ -18,7 +19,7 @@ import { browserTransport, noopTransport } from "./transport.js";
 import type { BrowserConfig, Client, FlagsService, Host, Module, Persistence, RemoteConfig } from "./types.js";
 
 export const LIB = "lucida-browser";
-export const LIB_VERSION = "0.1.23";
+export const LIB_VERSION = "0.1.24";
 const INTERNAL_KEY = "lc_internal";
 /** Longest wait for the geo consent default (consent.geo) before the local mode applies. */
 const GEO_WAIT_MS = 3000;
@@ -52,9 +53,10 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
   const gpc = (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
   const dnt = ((config.respectDnt ?? legacy) === true && navigator.doNotTrack === "1") || ((config.respectGpc ?? legacy) === true && gpc);
   // Known crawlers and headless browsers send nothing (no storage, no network); `blockBots: false` keeps them.
-  const botUa = config.blockBots !== false && typeof navigator !== "undefined" && isBotUserAgent(navigator.userAgent ?? "", config.blockedUserAgents);
+  const botUa = config.blockBots !== false && typeof navigator !== "undefined" && isBotUserAgent(navigator.userAgent ?? "", config.blockedUserAgents) && !botAllowed(config.allowBotToken);
   const disabled = !!config.disabled || botUa;
-  if (botUa) log("bot user agent: capture disabled");
+  // Always said once (not only in debug): an automated browser that sends nothing otherwise looks broken.
+  if (botUa) console.info("[lucida] not sending: automated browser (bot or headless user agent). Pass blockBots: false, or allowBotToken with ?lc_allow_bot=<token>, for synthetic checks.");
 
   // Default transport persists undeliverable batches (bounded) and replays them when back online.
   let offline: ReturnType<typeof offlineTransport> | undefined;
@@ -252,7 +254,13 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
       .catch(() => ((outage = true), null));
     cfg = early;
     consentSettled = new Promise<void>((done) => {
-      const timer = setTimeout(() => (core.resolveConsent("opt_in"), done()), GEO_WAIT_MS);
+      const timer = setTimeout(() => {
+        // Tagged so "no consent" can be told apart from "config timed out", and reported once so the project sees it.
+        core.registerForSession({ $consent_fallback: "config_timeout" });
+        core.resolveConsent("opt_in");
+        if (!disabled) sendAnonymous(host, "$consent_config_timeout", { wait_ms: GEO_WAIT_MS }, { name: LIB, version: LIB_VERSION });
+        done();
+      }, GEO_WAIT_MS);
       void early.then((r) => {
         clearTimeout(timer);
         if (r) applyRemote(r);
@@ -343,6 +351,7 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
       return `${url}?t=${Math.max(0, Math.round((Date.now() - start) / 1000 - (o.timestampLookBackSeconds ?? 10)))}`;
     },
     debug: (on = true) => void (debugOn = on),
+    isBotFiltered: () => botUa,
     featureView: (key, props) => void core.capture("$feature_view", { ...props, $feature_flag: key }, { $set: { [`$feature_view/${key}`]: true } }),
     featureInteraction: (key, props) =>
       void core.capture("$feature_interaction", { ...props, $feature_flag: key }, { $set: { [`$feature_interaction/${key}`]: true } }),
@@ -371,6 +380,7 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
     getConsent: () => core.getConsent(),
     getConsentStatus: (c) => core.getConsentStatus(c),
     consentStatus: () => core.consentStatus(),
+    getConsentMode: () => core.consentMode(),
     getFlag: (k) => host.flags?.get(k),
     getFlagPayload: (k) => host.flags?.payload(k),
     getFlagResult: (k, o) => host.flags?.result(k, o) ?? flagResult(k, undefined, undefined, "not_found"),

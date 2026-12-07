@@ -2,6 +2,15 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.24
+
+- Cookieless and declined-anonymous events no longer carry `$session_id`, `$window_id`, `$pageview_id`, `$prev_pageview_id` or `$session_entry_url`: nothing links two pages.
+- Automated browsers: a bot or headless user agent logs `[lucida] not sending: automated browser` once (not only in debug), `isBotFiltered()` reports it, and `allowBotToken` + `?lc_allow_bot=<token>` lets a synthetic check send.
+- `getConsentMode()`: `opt_in`, `opt_out` or `cookieless` (the geo default once resolved).
+- `/v1/config` timeout: the fail-closed opt-in fallback tags later events `$consent_fallback: "config_timeout"` and sends one anonymous `$consent_config_timeout` per page load (health issue `consent_config_timeout`).
+- Anonymous diagnostic events (`$consent_mismatch`, `$consent_config_timeout`) carry `$process_person_profile: false`, so the gateway accepts them without a distinct id.
+- Tests: every consent bridge with the capture host unreachable, consent given before `init()`: `granted` synchronously, events queue.
+
 ## 0.1.23
 
 - Consent mismatch alarm: when a consent manager on the page (Cookie Munch, Cookiebot, OneTrust, Osano) reports analytics consent but Lucida still has none 5 seconds after `init()`, the SDK logs why and sends one anonymous `$consent_mismatch` event (no distinct id, no session, no URL) so the project gets a `consent_mismatch` health issue. Exported as `consentMismatch` / `cmpGranted`; part of `init()`.

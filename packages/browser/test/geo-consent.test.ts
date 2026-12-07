@@ -20,6 +20,31 @@ function boot(body: Record<string, unknown>) {
 }
 
 describe("geo consent defaults (N-ANA-17)", () => {
+  it("a cookieless region: pending, all categories false, mode cookieless, events anonymous with no session", async () => {
+    const { client, t, urls } = boot({ consent_default: "cookieless" });
+    expect(client.getConsentMode()).toBe("opt_out"); // local mode until the config answers
+    await until(() => urls.some((u) => u.includes("/v1/config")));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(client.getConsentMode()).toBe("cookieless");
+    expect(client.consentStatus()).toBe("pending");
+    expect(client.getConsent()).toEqual({ analytics: false, replay: false, marketing: false });
+    client.capture("anon");
+    await client.flush();
+    const ev = t.events().find((e) => e.event === "anon")!;
+    expect(ev).not.toHaveProperty("distinct_id");
+    expect(ev.properties).not.toHaveProperty("$session_id");
+  });
+
+  it("a stored decision wins over the geo default", async () => {
+    const first = boot({ consent_default: "opt_in" });
+    first.client.optIn();
+    await first.client.shutdown();
+    const { client, urls } = boot({ consent_default: "opt_in" });
+    await until(() => urls.some((u) => u.includes("/v1/config")));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(client.consentStatus()).toBe("granted");
+  });
+
   it("an opt_in region stores nothing and sends nothing before the visitor decides", async () => {
     const { client, t, urls } = boot({ consent_default: "opt_in", consent_country: "DE" });
     client.capture("early");

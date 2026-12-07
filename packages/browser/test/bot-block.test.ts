@@ -35,4 +35,21 @@ describe("client-side bot blocking", () => {
     expect(kept.t.events().map((e) => e.event)).toEqual(["x"]);
     await kept.client.shutdown();
   });
+
+  it("says why once, reports isBotFiltered(), and lets a synthetic check through with its token", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/120.0");
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const blocked = start({ capturePageview: false, autocapture: false, persistence: "memory", allowBotToken: "qa-7f3" });
+    expect(blocked.client.isBotFiltered()).toBe(true);
+    expect(info.mock.calls.filter((c) => String(c[0]).startsWith("[lucida] not sending: automated browser"))).toHaveLength(1);
+    await blocked.client.shutdown();
+    history.replaceState(null, "", "/?lc_allow_bot=qa-7f3");
+    const qa = start({ capturePageview: false, autocapture: false, persistence: "memory", allowBotToken: "qa-7f3" });
+    expect(qa.client.isBotFiltered()).toBe(false);
+    qa.client.capture("synthetic");
+    await qa.client.flush();
+    expect(qa.t.events().map((e) => e.event)).toEqual(["synthetic"]);
+    await qa.client.shutdown();
+    history.replaceState(null, "", "/");
+  });
 });

@@ -39,4 +39,15 @@ describe.each(bridges)("%s with replay crossOriginIframes", (_n, bridge, given) 
     await live.flush();
     expect(t.events().some((e) => e.event === "$pageview")).toBe(true);
   });
+
+  it("is granted synchronously at init with the capture host unreachable, and events queue", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {}))); // never answers
+    given();
+    const t = fakeTransport();
+    live = init("lc_pk_test", { persistence: "memory", transport: t, offlineQueue: false, apiHost: "https://unreachable.test", consent: { mode: "opt_in" }, replay: { crossOriginIframes: { allowedOrigins: ["https://formize.net"] } } } as never, [bridge, replay]);
+    expect(live.consentStatus()).toBe("granted");
+    live.capture("queued");
+    await live.flush();
+    expect(t.events().some((e) => e.event === "queued")).toBe(true);
+  });
 });

@@ -1,4 +1,4 @@
-import { uuidv7 } from "@lucida-analytics/sdk-core";
+import { sendAnonymous } from "./anon-beacon.js";
 import { LIB, LIB_VERSION } from "./client.js";
 import type { Module } from "./types.js";
 
@@ -37,14 +37,7 @@ export const consentMismatch: Module = (host) => {
     const status = host.core.consentStatus();
     if (!cmp || host.core.hasConsent("analytics") || status === "denied") return;
     host.log(`consent: ${cmp} reports analytics consent, but Lucida has none (${status}); events are dropped. Pass the ${cmp} bridge to init().`);
-    const ev = {
-      uuid: uuidv7(Date.now()),
-      event: MISMATCH_EVENT,
-      timestamp: new Date().toISOString(),
-      properties: { cmp, consent_status: status, $lib: LIB, $lib_version: LIB_VERSION },
-    };
-    const body = JSON.stringify({ api_key: host.apiKey, batch: [ev], sent_at: new Date().toISOString() });
-    void host.fetch(`${host.config.apiHost}/v1/batch`, { method: "POST", body, keepalive: true, credentials: "omit", headers: { "Content-Type": "text/plain" } }).catch(() => {});
+    sendAnonymous(host, MISMATCH_EVENT, { cmp, consent_status: status }, { name: LIB, version: LIB_VERSION });
   }, GRACE_MS);
   return () => clearTimeout(t);
 };

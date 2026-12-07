@@ -80,6 +80,9 @@ function validTime(t: CaptureExtras["timestamp"], now: number): string {
 export type CoreChange = "identify" | "reset" | "group" | "consent";
 
 /** Platform-agnostic client: identity, sessions, consent gating, super props, groups, queue. */
+/** Properties an anonymous (declined or cookieless) event never carries: they would link its pages. */
+const ANON_STRIP = ["$session_id", "$window_id", "$pageview_id", "$prev_pageview_id", "$session_entry_url"] as const;
+
 export class Core {
   readonly consent: Consent;
   readonly identity: Identity;
@@ -237,6 +240,11 @@ export class Core {
     return this.consent.status();
   }
 
+  /** `opt_in` | `opt_out` | `cookieless`: the consent mode in force (project/geo default over the local one). */
+  consentMode(): "opt_in" | "opt_out" | "cookieless" {
+    return this.consent.effectiveMode;
+  }
+
   /** True while events go out anonymously because the visitor declined (consent.cookielessOnReject). */
   get anonymousOnReject(): boolean {
     return !!this.c.consent?.cookielessOnReject && this.consent.status() === "denied";
@@ -287,6 +295,8 @@ export class Core {
       ...(!anon && extra.$unset?.length ? { $unset: extra.$unset } : {}),
       ...(groups ? { $groups: groups } : {}),
     };
+    // Anonymous (declined or cookieless): no session, window or pageview id either, so nothing links two pages.
+    if (anon) for (const k of ANON_STRIP) delete built.properties[k];
     const e = this.filter ? this.filter(built) : built;
     if (!e) {
       this.c.log?.("dropped (policy)", event);

@@ -55,4 +55,20 @@ describe("consent mismatch alarm", () => {
     await vi.advanceTimersByTimeAsync(6000);
     expect(mismatch()).toHaveLength(0);
   });
+
+  it("reports a /v1/config timeout once and tags later events", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn((_url: string, _init?: RequestInit) => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetch);
+    const t = fakeTransport();
+    live = init("lc_pk_test", { persistence: "memory", transport: t, offlineQueue: false, apiHost: "https://ingest.test", capturePageview: false, autocapture: false, consent: { mode: "opt_out", geo: true } } as never);
+    await vi.advanceTimersByTimeAsync(3100);
+    const sent = fetch.mock.calls.filter((c) => String(c[1]?.body ?? "").includes("$consent_config_timeout"));
+    expect(sent).toHaveLength(1);
+    expect(live.consentStatus()).toBe("pending");
+    live.setConsent({ analytics: true });
+    live.capture("after");
+    await live.flush();
+    expect(t.events().find((e) => e.event === "after")!.properties).toMatchObject({ $consent_fallback: "config_timeout" });
+  });
 });
