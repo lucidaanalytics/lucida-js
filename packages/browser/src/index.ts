@@ -5,15 +5,17 @@ import { flagSources } from "./flags/request-props.js";
 import { correlate } from "./watchtower/correlate.js";
 import { hostHeaders } from "./host-headers.js";
 import { crossDomain } from "./linker.js";
+import { consentMismatch } from "./consent-mismatch.js";
 import type { BrowserConfig, Client, Module } from "./types.js";
 
 /** Full client: core + autocapture + flags + Watchtower correlation (inert unless watchtower.correlate).
  * Opt-in modules (replay, heatmaps, forms, toolbar, inspector, consent adapters) have their own entry points. Import "@lucida-analytics/browser/core" for the minimal build. */
 export function init(apiKey: string, config: BrowserConfig = {}, extra: Module[] = []): Client {
-  return createClient(apiKey, config, [autocapture, flags, flagSources, correlate, hostHeaders, crossDomain, ...extra]);
+  return createClient(apiKey, config, [autocapture, flags, flagSources, correlate, hostHeaders, crossDomain, consentMismatch, ...extra]);
 }
 
 export { createClient, DEFAULT_HOST, LIB_VERSION } from "./client.js";
+export { cmpGranted, consentMismatch, MISMATCH_EVENT } from "./consent-mismatch.js";
 export { assetUrl, isExtensionPage, loadModules, resolveAssetHost, rewriteUrl } from "./delivery.js";
 export { blocksInlineStyle, captureCspViolations, styleTag } from "./csp.js";
 export type { CspCaptureOptions } from "./csp.js";

@@ -2,6 +2,11 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.23
+
+- Consent mismatch alarm: when a consent manager on the page (Cookie Munch, Cookiebot, OneTrust, Osano) reports analytics consent but Lucida still has none 5 seconds after `init()`, the SDK logs why and sends one anonymous `$consent_mismatch` event (no distinct id, no session, no URL) so the project gets a `consent_mismatch` health issue. Exported as `consentMismatch` / `cmpGranted`; part of `init()`.
+- Tests: every consent bridge (Cookie Munch, Cookiebot, OneTrust, TCF, Google Consent Mode, Usercentrics, Osano) is checked with replay `crossOriginIframes` set: consent given before `init()` gives `consentStatus() === "granted"` and a `$pageview`.
+
 ## 0.1.22
 
 - Clicks and taps carry `$pointer_type` (`touch`, `mouse`, `pen`) and `$looks_interactive` (an interactive element, or one styled to look clickable: `cursor: pointer`, or a class naming a button, card or link). The server copies them, with `$el_text`, `elements_chain` and `x_px`, onto the `$deadclick` / `$rageclick` / `$frustration` events it derives, so a session without a replay still names the tapped element.
