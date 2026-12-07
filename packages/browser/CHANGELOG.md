@@ -2,7 +2,7 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
-## Unreleased
+## 0.1.20
 
 - Watchtower hooks: a failed `img`/`script`/`link` load is now one `$resource_error {kind, url}` per URL per page load, not a `$exception_seen`; Watchtower CSP reports are no longer recorded as `$exception_seen` (turn on `captureCspViolations` for `$csp_violation`). `$exception_seen` now means a JS error.
 
