@@ -38,6 +38,8 @@ export function replayStatus() {
   const s = {
     status: "awaiting_config" as RecordingStatus,
     disabledReason: undefined as string | undefined,
+    /** While `excluded`: the URL rule that excluded the page (`exclude_urls:<pattern>` or `not_in_include_urls`). */
+    excludedBy: undefined as string | undefined,
     startReason: undefined as StartReason | undefined,
     sampleRate: undefined as number | undefined,
     minDurationMs: undefined as number | undefined,
@@ -72,6 +74,7 @@ export function replayStatus() {
         $has_recording: s.confirmed.has(sessionId),
       };
       if (s.disabledReason) p.$replay_disabled_reason = s.disabledReason;
+      if (s.status === "excluded" && s.excludedBy) p.$recording_excluded_by = s.excludedBy;
       if (s.startReason) p.$session_recording_start_reason = s.startReason;
       if (s.sampleRate !== undefined) p.$replay_sample_rate = s.sampleRate;
       if (s.minDurationMs !== undefined) p.$replay_minimum_duration = s.minDurationMs;

@@ -2,7 +2,7 @@ import { record } from "@rrweb/record";
 import type { Host } from "../types.js";
 import { privatizeUrl } from "../url-privacy.js";
 import { createChunker } from "./chunker.js";
-import { urlAllowed } from "./config.js";
+import { excludedBy } from "./config.js";
 import type { ResolvedReplay } from "./config.js";
 import { maskSelectors, textMasker } from "./masktext.js";
 import type { TextMasker } from "./masktext.js";
@@ -337,7 +337,8 @@ export function startRecorder(host: Host, cfg: ResolvedReplay, status: ReplaySta
       applyPage();
     }
     const wasRunning = !!stopRrweb;
-    const ok = urlAllowed(url, cfg.include_urls, cfg.exclude_urls);
+    status.excludedBy = excludedBy(url, cfg.include_urls, cfg.exclude_urls);
+    const ok = !status.excludedBy;
     if (!ok && !urlPaused) {
       urlPaused = paused = true;
       halt();

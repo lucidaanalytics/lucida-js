@@ -58,6 +58,11 @@ export function watchtowerHooks(host: Host): () => void {
   return () => ((closed = true), stop?.());
 }
 
+/** Watchtower's resource-failure and CSP messages (`Failed to load img <url>`, `<directive> blocked <uri>`). */
+const RESOURCE = /^Failed to load (img|script|link) (\S+)$/;
+const CSP = /^[a-z-]+(-src(-elem|-attr)?|-uri|-action|-ancestors)? blocked /;
+const MAX_RESOURCES = 50;
+
 function subscribe(host: Host, wt: WatchtowerLike): () => void {
   const pages = new Map<string, Page>();
   const sent = new Set<string>();
@@ -69,11 +74,24 @@ function subscribe(host: Host, wt: WatchtowerLike): () => void {
     host.client.capture("$web_vitals", { ...p.props, rating_worst: RATINGS[p.worst] });
   };
 
+  const resources = new Set<string>();
   const onError = (e: WtErrorEvent): void => {
+    const msg = String(e.message ?? "");
+    const res = RESOURCE.exec(msg);
+    if (res) {
+      // A failed img/script/link is not a JS error: one `$resource_error` per URL per page load.
+      const [, kind, url] = res;
+      if (resources.has(url) || resources.size >= MAX_RESOURCES) return;
+      resources.add(url);
+      host.client.capture("$resource_error", { kind, url, wt_event_id: e.event_id });
+      return;
+    }
+    // CSP reports are not JS errors either; `captureCspViolations` records them as `$csp_violation`.
+    if (CSP.test(msg)) return;
     host.client.capture("$exception_seen", {
       wt_event_id: e.event_id,
       wt_trace_id: e.trace_id,
-      message: String(e.message ?? "").slice(0, 300),
+      message: msg.slice(0, 300),
       handled: e.handled,
       ...(e.issue_id ? { wt_issue_id: e.issue_id } : {}),
     });

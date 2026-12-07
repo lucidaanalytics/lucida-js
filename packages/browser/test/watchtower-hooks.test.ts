@@ -46,6 +46,23 @@ describe("watchtower hooks", () => {
     expect(ev[1]!.properties).toMatchObject({ wt_issue_id: "i9" });
   });
 
+  it("splits failed resource loads into deduped $resource_error and drops CSP reports", async () => {
+    const { wt, fire } = fakeWt();
+    const { client, t } = startWith([correlate], { watchtower: { client: wt } });
+    live = client;
+    await tick(20);
+    for (let i = 0; i < 5; i++) fire("error", { event_id: `r${i}`, message: `Failed to load img https://cdn.test/logo${i % 3}.svg`, handled: false });
+    fire("error", { event_id: "c1", message: "style-src-elem blocked inline", handled: false });
+    fire("error", { event_id: "x1", message: "Request validation failed", handled: false });
+    const ev = await sent(client, t);
+    const ex = ev.filter((e) => e.event === "$exception_seen");
+    expect(ex).toHaveLength(1);
+    expect(ex[0]!.properties).toMatchObject({ message: "Request validation failed" });
+    const res = ev.filter((e) => e.event === "$resource_error");
+    expect(res.map((e) => e.properties.url)).toEqual(["https://cdn.test/logo0.svg", "https://cdn.test/logo1.svg", "https://cdn.test/logo2.svg"]);
+    expect(res[0]!.properties).toMatchObject({ kind: "img" });
+  });
+
   it("emits one $web_vitals per navigation once all five are final, never twice", async () => {
     const { wt, fire } = fakeWt();
     const { client, t } = startWith([correlate], { watchtower: { client: wt } });

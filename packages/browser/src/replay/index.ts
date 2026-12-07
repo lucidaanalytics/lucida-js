@@ -1,11 +1,11 @@
 import type { Module, ReplayStartOverride } from "../types.js";
 import type { Recorder } from "./recorder.js";
-import { lucidaRecords, policyMatches, resolveReplay, urlAllowed } from "./config.js";
+import { excludedBy, lucidaRecords, policyMatches, resolveReplay } from "./config.js";
 import { replayStatus } from "./status.js";
 import { sampled } from "./groups.js";
 import { attachReplayUrl } from "./support.js";
 
-export { resolveReplay, urlAllowed, lucidaRecords, policyMatches } from "./config.js";
+export { excludedBy, resolveReplay, urlAllowed, lucidaRecords, policyMatches } from "./config.js";
 export { pagePrivacy, urlRules } from "./urlrules.js";
 export { maskSelectors } from "./masktext.js";
 export type { MaskSelectors } from "./masktext.js";
@@ -77,7 +77,8 @@ export const replay: Module = (host) => {
     status.sampleRate = groups ? undefined : cfg.sample_rate;
     status.minDurationMs = cfg.min_duration_ms;
     if (!sampledIn) {
-      status.status = urlAllowed(location.href, cfg.include_urls, cfg.exclude_urls) ? "sampled" : "excluded"; // an excluded URL is not a sampling miss
+      status.excludedBy = excludedBy(location.href, cfg.include_urls, cfg.exclude_urls);
+      status.status = status.excludedBy ? "excluded" : "sampled"; // an excluded URL is not a sampling miss
       return void (state = "idle");
     }
     status.status = "lazy_loading";

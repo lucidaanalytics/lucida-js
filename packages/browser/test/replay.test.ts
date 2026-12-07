@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "../src/client.js";
-import { replay, resolveReplay, urlAllowed, lucidaRecords } from "../src/replay/index.js";
+import { excludedBy, replay, resolveReplay, urlAllowed, lucidaRecords } from "../src/replay/index.js";
 import type { BrowserConfig, Client } from "../src/index.js";
 import { fakeTransport } from "./helpers.js";
 import { replayFetch, until, wait } from "./replay-helpers.js";
@@ -170,6 +170,12 @@ describe("replay module", () => {
     expect(urlAllowed("https://x.test/a.b/c", r.include_urls, r.exclude_urls)).toBe(false);
     expect(urlAllowed("https://x.test/aXb/c", r.include_urls, r.exclude_urls)).toBe(true);
     expect(urlAllowed("https://x.test/shop", r.include_urls, r.exclude_urls)).toBe(true);
+  });
+
+  it("names the URL rule that excluded a page", () => {
+    expect(excludedBy("https://x.test/checkout", [], ["/checkout"])).toBe("exclude_urls:/checkout");
+    expect(excludedBy("https://x.test/blog", ["/shop"], [])).toBe("not_in_include_urls");
+    expect(excludedBy("https://x.test/shop", ["/shop"], [])).toBeUndefined();
   });
 });
 

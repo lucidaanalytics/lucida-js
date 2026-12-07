@@ -182,7 +182,8 @@ export function resolveReplay(local: ReplayConfig, remote: RemoteConfig | null):
 }
 
 /** A pattern matches the full URL or its path + query, so both `example\\.com/pricing` and `^/account` work. */
-const test = (list: string[], url: string): boolean => {
+/** The first pattern of `list` that matches `url` (full URL or path + query). */
+const matching = (list: string[], url: string): string | undefined => {
   let path = url;
   try {
     const u = new URL(url, "http://x");
@@ -190,7 +191,7 @@ const test = (list: string[], url: string): boolean => {
   } catch {
     // not parseable: match the string as given
   }
-  return list.some((p) => {
+  return list.find((p) => {
     try {
       const re = new RegExp(p);
       return re.test(url) || re.test(path);
@@ -200,9 +201,16 @@ const test = (list: string[], url: string): boolean => {
   });
 };
 
+/** Why `url` is not recorded: the exclude pattern that matched, `not_in_include_urls`, or undefined when allowed. */
+export function excludedBy(url: string, include: string[], exclude: string[]): string | undefined {
+  const hit = matching(exclude, url);
+  if (hit !== undefined) return `exclude_urls:${hit}`;
+  return include.length && matching(include, url) === undefined ? "not_in_include_urls" : undefined;
+}
+
 /** Include list (empty = all) minus exclude list. */
 export function urlAllowed(url: string, include: string[], exclude: string[]): boolean {
-  return !test(exclude, url) && (!include.length || test(include, url));
+  return excludedBy(url, include, exclude) === undefined;
 }
 
 interface WatchtowerGlobal {
