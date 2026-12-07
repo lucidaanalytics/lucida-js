@@ -2,6 +2,10 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.25
+
+- `getConsentMode()` returns `"bot"` in a browser filtered as automated, so a filtered client no longer looks like an undecided visitor (`consentStatus()` stays `pending`; check `isBotFiltered()` or the mode).
+
 ## 0.1.24
 
 - Cookieless and declined-anonymous events no longer carry `$session_id`, `$window_id`, `$pageview_id`, `$prev_pageview_id` or `$session_entry_url`: nothing links two pages.

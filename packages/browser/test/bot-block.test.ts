@@ -41,11 +41,13 @@ describe("client-side bot blocking", () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     const blocked = start({ capturePageview: false, autocapture: false, persistence: "memory", allowBotToken: "qa-7f3" });
     expect(blocked.client.isBotFiltered()).toBe(true);
+    expect(blocked.client.getConsentMode()).toBe("bot");
     expect(info.mock.calls.filter((c) => String(c[0]).startsWith("[lucida] not sending: automated browser"))).toHaveLength(1);
     await blocked.client.shutdown();
     history.replaceState(null, "", "/?lc_allow_bot=qa-7f3");
     const qa = start({ capturePageview: false, autocapture: false, persistence: "memory", allowBotToken: "qa-7f3" });
     expect(qa.client.isBotFiltered()).toBe(false);
+    expect(qa.client.getConsentMode()).not.toBe("bot");
     qa.client.capture("synthetic");
     await qa.client.flush();
     expect(qa.t.events().map((e) => e.event)).toEqual(["synthetic"]);

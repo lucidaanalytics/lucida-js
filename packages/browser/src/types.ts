@@ -457,8 +457,8 @@ export interface Client extends ClientExtras {
   getReplayUrl(o?: { withTimestamp?: boolean; timestampLookBackSeconds?: number }): string;
   /** Flip debug logging at runtime (also enabled by `?__lucida_debug=1`). */
   debug(on?: boolean): void;
-  /** Consent mode in force: `opt_in`, `opt_out`, or `cookieless` (geo default: anonymous counting until a decision). */
-  getConsentMode(): "opt_in" | "opt_out" | "cookieless";
+  /** Consent mode in force: `opt_in`, `opt_out`, `cookieless` (geo default: anonymous counting until a decision), or `bot` when this browser is filtered as automated and sends nothing. */
+  getConsentMode(): "opt_in" | "opt_out" | "cookieless" | "bot";
   /** True when this browser was skipped as automated (bot or headless user agent): nothing is sent or stored. */
   isBotFiltered(): boolean;
   /** `$feature_view`: this person was shown the feature behind `flagKey`; marks the person `$feature_view/<key>`. */
