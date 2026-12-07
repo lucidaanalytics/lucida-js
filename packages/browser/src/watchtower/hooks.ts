@@ -80,7 +80,7 @@ function subscribe(host: Host, wt: WatchtowerLike): () => void {
     const res = RESOURCE.exec(msg);
     if (res) {
       // A failed img/script/link is not a JS error: one `$resource_error` per URL per page load.
-      const [, kind, url] = res;
+      const [, kind = "", url = ""] = res;
       if (resources.has(url) || resources.size >= MAX_RESOURCES) return;
       resources.add(url);
       host.client.capture("$resource_error", { kind, url, wt_event_id: e.event_id });
