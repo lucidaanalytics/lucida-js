@@ -4,6 +4,7 @@ import { excludedBy, lucidaRecords, policyMatches, resolveReplay } from "./confi
 import { replayStatus } from "./status.js";
 import { sampled } from "./groups.js";
 import { attachReplayUrl } from "./support.js";
+import { inheritConsent, inIframe, shareConsent } from "./iframes.js";
 
 export { excludedBy, resolveReplay, urlAllowed, lucidaRecords, policyMatches } from "./config.js";
 export { pagePrivacy, urlRules } from "./urlrules.js";
@@ -54,6 +55,15 @@ export const replay: Module = (host) => {
   let userStopped = false; // replay.stop() holds auto-start off until replay.start()
   const startUrl = location.href; // a session that starts on a never-record page is never recorded
   const consented = (): boolean => host.core.hasConsent("analytics") && host.core.hasConsent("replay");
+  // Cross-origin frames: the page shares its consent with allowed frames; a frame may take it (no second banner).
+  const xo = local.crossOriginIframes;
+  const unconsent = !xo?.allowedOrigins.length
+    ? undefined
+    : inIframe()
+      ? xo.inheritConsent
+        ? inheritConsent(host, xo.allowedOrigins)
+        : undefined
+      : shareConsent(host, xo.allowedOrigins);
 
   // First pageview: until the config (and with it the project's consent mode) answers, the landing page
   // records into memory only, everything masked. Nothing leaves the page unless consent and config then
@@ -153,6 +163,7 @@ export const replay: Module = (host) => {
   const detach = sw?.intercom || sw?.crisp || sw?.chatly ? attachReplayUrl(sw, () => host.client.getReplayUrl(), () => state === "on" && !rec?.paused()) : undefined;
   return () => {
     gen++;
+    unconsent?.();
     void takePrelude();
     rec?.stop();
     detach?.();

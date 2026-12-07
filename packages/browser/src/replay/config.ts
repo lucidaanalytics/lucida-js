@@ -90,6 +90,11 @@ export interface CanvasCapture {
 export interface CrossOriginIframes {
   /** Parent page: iframe origins whose events are merged. Iframe: parent origins it may post to. Exact `scheme://host[:port]`. */
   allowedOrigins: string[];
+  /**
+   * Iframe only: take the embedding page's consent (asked over postMessage, and updated on every change) instead of
+   * showing a banner inside the frame. The parent answers allowed origins automatically. Default false.
+   */
+  inheritConsent?: boolean;
 }
 
 /** Server policy URL pattern (substring, `*` wildcard) as a regex source. */

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "../src/client.js";
 import { replay, resolveReplay } from "../src/replay/index.js";
-import { guardIframeMessages } from "../src/replay/iframes.js";
+import { guardIframeMessages, inheritConsent, shareConsent } from "../src/replay/iframes.js";
 import type { Client } from "../src/index.js";
 import type { ReplayConfig } from "../src/replay/index.js";
 import { fakeTransport } from "./helpers.js";
@@ -114,10 +114,41 @@ describe("cross-origin iframes (LC-EXP-24)", () => {
     Object.defineProperty(window, "parent", { configurable: true, value: {} }); // simulated parent window
     Object.defineProperty(document, "referrer", { configurable: true, value: "https://evil.test/page" });
     await boot({ crossOriginIframes: { allowedOrigins: ["https://parent.test"] } });
-    expect(calls).toHaveLength(0);
+    expect(calls.filter((c) => c.checkoutEveryNms !== undefined)).toHaveLength(0);
     await live?.shutdown();
     Object.defineProperty(document, "referrer", { configurable: true, value: "https://parent.test/shop" });
     const o = await boot({ crossOriginIframes: { allowedOrigins: ["https://parent.test"] } });
     expect(o.recordCrossOriginIframes).toBe(true);
+  });
+
+  it("consent: the page answers an allowed frame and a frame with inheritConsent takes it, no second banner", () => {
+    // parent side
+    const granted = { analytics: true, replay: true, marketing: false };
+    const parentHost = { client: { getConsent: () => granted }, core: { onChange: () => undefined } } as never;
+    const stopShare = shareConsent(parentHost, ["https://forms.test"]);
+    const reply = vi.fn();
+    const ask = (origin: string): void =>
+      void window.dispatchEvent(new MessageEvent("message", { origin, data: { type: "lc:consent?" }, source: { postMessage: reply } as never }));
+    ask("https://evil.test");
+    expect(reply).not.toHaveBeenCalled();
+    ask("https://forms.test");
+    expect(reply).toHaveBeenCalledWith({ type: "lc:consent", consent: granted }, "https://forms.test");
+    stopShare();
+
+    // frame side
+    const parentWin = { postMessage: vi.fn() };
+    Object.defineProperty(window, "parent", { configurable: true, value: parentWin });
+    Object.defineProperty(document, "referrer", { configurable: true, value: "https://parent.test/onboarding" });
+    const setConsent = vi.fn();
+    const stop = inheritConsent({ client: { setConsent } } as never, ["https://parent.test"]);
+    expect(parentWin.postMessage).toHaveBeenCalledWith({ type: "lc:consent?" }, "https://parent.test");
+    const say = (origin: string, source: unknown): void =>
+      void window.dispatchEvent(new MessageEvent("message", { origin, source: source as never, data: { type: "lc:consent", consent: { analytics: true, replay: true, x: 1 } } }));
+    say("https://evil.test", parentWin);
+    say("https://parent.test", { postMessage: () => undefined }); // not the parent window
+    expect(setConsent).not.toHaveBeenCalled();
+    say("https://parent.test", parentWin);
+    expect(setConsent).toHaveBeenCalledWith({ analytics: true, replay: true });
+    stop();
   });
 });

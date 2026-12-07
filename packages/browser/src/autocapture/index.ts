@@ -10,7 +10,7 @@ import { startPageviews } from "./pageview.js";
 import { startSnapshots } from "./snapshot-props.js";
 
 export { attrProps, buildChain, chainToString, MASKED } from "./chain.js";
-export { cssSelector } from "./click.js";
+export { cssSelector, looksInteractive } from "./click.js";
 export { swipeDirection } from "./dead-swipe.js";
 export { maskCopied } from "./edit-copy.js";
 export { isStepper } from "./frustration.js";

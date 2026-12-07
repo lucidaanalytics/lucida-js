@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { autocapture, cssSelector } from "../src/autocapture/index.js";
+import { autocapture, cssSelector, looksInteractive } from "../src/autocapture/index.js";
 import { forms } from "../src/forms/index.js";
 import { heatmaps, viewportBucket } from "../src/heatmaps/index.js";
 import type { Client } from "../src/index.js";
@@ -39,7 +39,21 @@ describe("click props (autocapture, for lc-signals)", () => {
     await client.flush();
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
     const p = t.events().find((e) => e.event === "$autocapture")!.properties;
-    expect(p).toMatchObject({ $event_type: "click", $click_x: 40, $click_y: 560, $selector: "button#buy", $el_interactive: true });
+    expect(p).toMatchObject({ $event_type: "click", $click_x: 40, $click_y: 560, $selector: "button#buy", $el_interactive: true, $looks_interactive: true });
+  });
+  it("a tap names its pointer type; a styled card looks interactive, a bare div does not", async () => {
+    document.body.innerHTML = `<div class="product-card"><span id="t">Plan</span></div><div id="bare">x</div><div id="ptr" style="cursor: pointer">y</div>`;
+    const { client, t } = startWith([autocapture, heatmaps], { autocapture: {} });
+    live = client;
+    await configured(client, t); // non-interactive clicks are captured for heatmaps
+    const tap = new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 });
+    Object.defineProperty(tap, "pointerType", { value: "touch" });
+    document.querySelector("#t")!.dispatchEvent(tap);
+    await client.flush();
+    const p = t.events().find((e) => e.event === "$autocapture")!.properties;
+    expect(p).toMatchObject({ $pointer_type: "touch", $looks_interactive: true, $el_interactive: false });
+    expect(looksInteractive(document.querySelector("#bare")!, false)).toBe(false);
+    expect(looksInteractive(document.querySelector("#ptr")!, false)).toBe(true);
   });
   it("selector uses only tag/#id/.class (the lc-replay subset) and stops at an id", () => {
     document.body.innerHTML = `<main id="app"><ul class="a b c"><li><a href="/x" class="go">x</a></li></ul></main>`;

@@ -23,12 +23,31 @@ export function cssSelector(el: Element): string {
   return parts.join(" ");
 }
 
+const CLICKY = /btn|button|card|link|clickable|cta/i;
+
+/**
+ * Interactive, or styled to look clickable (computed `cursor: pointer`, or a class naming a button, card or link)
+ * on the element or its 5 nearest ancestors: a dead tap on such an element is a broken promise, not a stray tap.
+ */
+export function looksInteractive(target: Element, interactive: boolean): boolean {
+  if (interactive) return true;
+  for (let e: Element | null = target, n = 0; e && n < MAX_LEVELS; e = e.parentElement, n++) {
+    if (CLICKY.test(e.getAttribute("class") ?? "")) return true;
+    if (getComputedStyle(e).cursor === "pointer") return true;
+  }
+  return false;
+}
+
 /**
  * Props lc-worker / lc-signals read from a click: `$click_x`/`$click_y` (page-relative px),
- * `$selector`, `$el_interactive` (rage/dead-click detection is server-side), plus module extras.
+ * `$selector`, `$el_interactive`, `$looks_interactive`, `$pointer_type` (touch, mouse, pen) (rage/dead-click
+ * detection is server-side and copies these onto `$deadclick` / `$rageclick`), plus module extras.
  */
 export function clickProps(host: Host, ev: MouseEvent, target: Element, interactive: boolean, cfg: AutocaptureConfig = {}): Props {
-  const p: Props = { $selector: cssSelector(target), $el_interactive: interactive };
+  const p: Props = { $selector: cssSelector(target), $el_interactive: interactive, $looks_interactive: looksInteractive(target, interactive) };
+  // a click from a tap is a PointerEvent with pointerType "touch" (Chrome, Safari 17+, Firefox)
+  const pointer = (ev as Partial<PointerEvent>).pointerType;
+  if (pointer) p.$pointer_type = pointer;
   if (ev.clientX || ev.clientY || ev.detail) {
     p.$click_x = Math.round(ev.clientX + (window.scrollX || 0));
     p.$click_y = Math.round(ev.clientY + (window.scrollY || 0));

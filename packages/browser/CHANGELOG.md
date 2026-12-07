@@ -2,6 +2,11 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.22
+
+- Clicks and taps carry `$pointer_type` (`touch`, `mouse`, `pen`) and `$looks_interactive` (an interactive element, or one styled to look clickable: `cursor: pointer`, or a class naming a button, card or link). The server copies them, with `$el_text`, `elements_chain` and `x_px`, onto the `$deadclick` / `$rageclick` / `$frustration` events it derives, so a session without a replay still names the tapped element.
+- Replay: `crossOriginIframes.inheritConsent` lets an embedded frame take the embedding page's consent over postMessage (and follow later changes) instead of showing its own banner. The parent page answers allowed origins automatically.
+
 ## 0.1.21
 
 - Replay: the first pageview is no longer lost while the replay config loads. Until the config (and the project's consent mode) answers, the landing page records into memory only, with all text and inputs masked and media blocked. It is sent ahead of the real recording only if consent and config then say this page records; otherwise it is dropped. The recorder chunk now loads alongside the config instead of after it.
