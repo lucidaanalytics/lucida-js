@@ -1,5 +1,10 @@
 # Changelog: @lucida-analytics/node
 
+## 0.1.8 (2026-12-14)
+
+Added:
+- `trackMcpCall(lucida, {tool, ok, durationMs?, error?, client?, ...})`: emit `$mcp_tool_call` from a hand-rolled JSON-RPC MCP server (same event as `instrumentMcpServer`, plus `duration_ms` and a short `error_type`).
+
 ## 0.1.7 (2026-11-29)
 
 Added:

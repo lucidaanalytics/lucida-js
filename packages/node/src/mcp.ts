@@ -1,7 +1,7 @@
 // MCP analytics (LC-AI-127): product analytics for your own MCP server built on the official
 // `@modelcontextprotocol/sdk` `McpServer`. Each tool call emits `$mcp_tool_call` with the tool, a boolean
 // outcome, the harness from the client's `clientInfo`, the model and intent when known, and the MCP session id.
-// Arguments, results and error details are never captured. Latency and error-rate telemetry belong in Watchtower.
+// Arguments, results and error messages are never captured (trackMcpCall takes a short error code only). Latency and error-rate telemetry belong in Watchtower.
 // The SDK is duck-typed so this package takes no dependency on it.
 import type { CaptureInput } from "./client.js";
 
@@ -135,4 +135,43 @@ export function instrumentMcpServer<S extends McpServerLike>(server: S, lucida: 
     );
   }
   return server;
+}
+
+/** One tool call of a server that does not use the official SDK (hand-rolled JSON-RPC). */
+export interface McpCallInput {
+  tool: string;
+  ok: boolean;
+  /** Wall time of the call; sent as `duration_ms`. */
+  durationMs?: number;
+  /** A short error code or class (`timeout`, `invalid_params`), never a message or stack: sent as `error_type`. */
+  error?: string;
+  /** The harness from `initialize` `clientInfo.name` (`claude-code`, `cursor`); sent as `harness`. */
+  client?: string;
+  clientVersion?: string;
+  model?: string;
+  intent?: string;
+  sessionId?: string;
+  /** Caller id; defaults to `sessionId`, else the event is sent without a person profile. */
+  distinctId?: string;
+}
+
+/**
+ * Emits the same `$mcp_tool_call` event as `instrumentMcpServer` for a custom server:
+ * `{tool, ok, harness?, harness_version?, model?, intent?, mcp_session_id?, duration_ms?, error_type?}`.
+ */
+export function trackMcpCall(lucida: McpCapture, c: McpCallInput): void {
+  const p: Props = { tool: str(c.tool) ?? "unknown", ok: c.ok };
+  for (const [k, v] of [["harness", c.client], ["harness_version", c.clientVersion], ["model", c.model], ["intent", c.intent], ["mcp_session_id", c.sessionId]] as const) {
+    const s = str(v);
+    if (s !== undefined) p[k] = s;
+  }
+  if (typeof c.durationMs === "number" && Number.isFinite(c.durationMs) && c.durationMs >= 0) p["duration_ms"] = Math.round(c.durationMs);
+  const err = str(c.error)?.slice(0, 100);
+  if (err && !c.ok) p["error_type"] = err;
+  const distinctId = str(c.distinctId) ?? str(c.sessionId);
+  try {
+    lucida.capture({ ...(distinctId ? { distinctId } : { processPersonProfile: false }), event: MCP_TOOL_CALL, properties: p });
+  } catch {
+    // Analytics never breaks a tool call.
+  }
 }

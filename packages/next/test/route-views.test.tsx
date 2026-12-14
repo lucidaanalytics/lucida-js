@@ -45,3 +45,21 @@ describe("route views", () => {
     expect(capture).toHaveBeenCalledWith("$pageview", { $route: "/posts/[id]" });
   });
 });
+
+describe("LucidaTag routeTemplates", () => {
+  it("captures $route through the tag's client, with the SDK's own pageview off", async () => {
+    const capture = vi.fn();
+    const client = { capture, identify: vi.fn(), getFlag: () => undefined, onFlags: () => () => {} } as unknown as Client;
+    const init = vi.fn(() => client);
+    vi.doMock("@lucida-analytics/browser", () => ({ init }));
+    vi.doMock("@lucida-analytics/browser/consent", () => ({ cookieMunchConsent: () => {} }));
+    const { LucidaTag } = await import("../src/tag.js");
+    nav.pathname = "/alice";
+    nav.params = { username: "alice" };
+    const root = createRoot(document.createElement("div"));
+    await act(async () => root.render(<LucidaTag publicKey="pk_route" routeTemplates />));
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    expect((init.mock.calls[0] as unknown[])[1]).toMatchObject({ capturePageview: false, capturePageleave: true });
+    expect(capture).toHaveBeenLastCalledWith("$pageview", { $route: "/[username]" });
+  });
+});

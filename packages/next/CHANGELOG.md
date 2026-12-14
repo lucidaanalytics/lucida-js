@@ -2,6 +2,11 @@
 
 Built from the git history of `sdks/next` and its version bumps.
 
+## 0.1.9 (2026-12-14)
+
+Added:
+- `<LucidaTag routeTemplates />`: App Router `$pageview` with `$route` (`/[username]`) without switching to `LucidaNextProvider`; the SDK still loads lazily. Needs `@lucida-analytics/react` ^0.1.8.
+
 ## 0.1.8 (2026-11-29)
 
 Upgrade note: 0.1.8 needs `@lucida-analytics/browser` ^0.1.19 (its peer dependency), so upgrade both together (`npm i @lucida-analytics/next@0.1.8 @lucida-analytics/browser@0.1.19`), or npm rejects the install.

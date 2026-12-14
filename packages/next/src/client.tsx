@@ -10,8 +10,10 @@ import type { Bootstrap } from "./shared.js";
 // Named, not `export *`: Next 14 rejects `export *` in a client boundary (test/client-exports.test.ts keeps the list complete).
 export {
   LucidaProvider, useLucida, useCapture, useFeatureFlag, useFlag, useFeatureFlagVariant, useFeatureFlagPayload, useActiveFeatureFlags, useReplay,
-  useDistinctId, useSessionId, useConsent, FeatureGate, useEarlyAccess, CaptureOnViewed, Feature, useIdentityTransition, LucidaTag,
+  useDistinctId, useSessionId, useConsent, FeatureGate, useEarlyAccess, CaptureOnViewed, Feature, useIdentityTransition,
 } from "@lucida-analytics/react";
+export { LucidaTag } from "./tag.js";
+export type { LucidaNextTagProps } from "./tag.js";
 export type {
   LucidaProviderProps, Flags, FeatureGateProps, UseConsent, UseEarlyAccess, CaptureOnViewedProps, FeatureProps, LucidaTagProps, TagModuleName,
 } from "@lucida-analytics/react";

@@ -22,5 +22,5 @@ export type { KvClient, KvCacheOptions, RedisLike } from "./defcache-kv.js";
 // Framework-neutral request reader shared with the edge wrappers (hono, next, svelte, react-router).
 export { requestContext, cleanHeader, DISTINCT_ID_HEADER, SESSION_ID_HEADER } from "@lucida-analytics/sdk-core";
 export type { RequestContext as RequestInfoContext, ServerRequestLike } from "@lucida-analytics/sdk-core";
-export { instrumentMcpServer, MCP_TOOL_CALL, MCP_FEEDBACK, FEEDBACK_TOOL } from "./mcp.js";
-export type { McpAnalyticsOptions, McpServerLike, McpRequestExtra, McpCapture, ZodLike } from "./mcp.js";
+export { instrumentMcpServer, trackMcpCall, MCP_TOOL_CALL, MCP_FEEDBACK, FEEDBACK_TOOL } from "./mcp.js";
+export type { McpAnalyticsOptions, McpCallInput, McpServerLike, McpRequestExtra, McpCapture, ZodLike } from "./mcp.js";

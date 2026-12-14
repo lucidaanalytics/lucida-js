@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { instrumentMcpServer } from "../src/index.js";
 import type { CaptureInput } from "../src/index.js";
 
@@ -54,5 +54,21 @@ describe("instrumentMcpServer", () => {
     await s.tools.get("send_feedback")!({ missing_capability: "export csv", text: "wanted a file" }, { sessionId: "s" });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ event: "$mcp_feedback", properties: { missing_capability: "export csv", text: "wanted a file" } });
+  });
+});
+
+describe("trackMcpCall", () => {
+  it("emits $mcp_tool_call for a hand-rolled server with only safe fields", async () => {
+    const { trackMcpCall } = await import("../src/index.js");
+    const capture = vi.fn();
+    trackMcpCall({ capture }, { tool: "search", ok: false, durationMs: 12.6, error: "timeout", client: "cursor", sessionId: "s1" });
+    expect(capture).toHaveBeenCalledWith({
+      distinctId: "s1",
+      event: "$mcp_tool_call",
+      properties: { tool: "search", ok: false, duration_ms: 13, error_type: "timeout", harness: "cursor", mcp_session_id: "s1" },
+    });
+    trackMcpCall({ capture }, { tool: "t", ok: true, error: "ignored", durationMs: -1 });
+    expect(capture).toHaveBeenLastCalledWith({ processPersonProfile: false, event: "$mcp_tool_call", properties: { tool: "t", ok: true } });
+    trackMcpCall({ capture: () => { throw new Error("x"); } }, { tool: "t", ok: true });
   });
 });
