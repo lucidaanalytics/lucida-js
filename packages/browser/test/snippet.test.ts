@@ -24,6 +24,16 @@ describe("snippet loader", () => {
     expect(w.lucida).toBe(client);
   });
 
+  it("[\"ready\", cb] calls back with the client, before or after init", () => {
+    const got: unknown[] = [];
+    const w: { lucidaQueue?: [string, ...unknown[]][]; lucida?: unknown } = {
+      lucidaQueue: [["ready", (c: unknown) => got.push(c)], ["init", "lc_pk_1", {}]],
+    };
+    drain(w as never);
+    w.lucidaQueue!.push(["ready", (c: unknown) => got.push(c)]);
+    expect(got).toEqual([client, client]);
+  });
+
   it("loads `modules` from the versioned asset path before init, holding commands meanwhile", async () => {
     calls.length = 0;
     const urls: string[] = [];

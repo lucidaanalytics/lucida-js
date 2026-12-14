@@ -2,6 +2,11 @@
 
 Built from the git history of `sdks/react` and its version bumps.
 
+## 0.1.8 (2026-12-14)
+
+Added:
+- `LucidaTag` `onReady(client)`: called once when Lucida has started, so apps stop polling `window.lucida`. It never fires when the SDK is blocked; treat it as optional.
+
 ## 0.1.7 (2026-11-25)
 
 Added:

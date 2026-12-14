@@ -26,6 +26,16 @@ describe("LucidaTag", () => {
     init.mockReturnValue({ identify });
   });
 
+  it("calls onReady once with the client", async () => {
+    const { LucidaTag } = await import("../src/index.js");
+    const onReady = vi.fn();
+    const root = await mount(<LucidaTag publicKey="lc_pk_r" uid="u1" onReady={onReady} />);
+    await act(async () => root.render(<LucidaTag publicKey="lc_pk_r" uid="u2" onReady={onReady} />));
+    await act(async () => {});
+    expect(onReady).toHaveBeenCalledTimes(1);
+    expect(onReady.mock.calls[0]?.[0]).toEqual({ identify });
+  });
+
   it("does nothing without a key", async () => {
     const { LucidaTag } = await import("../src/index.js");
     await mount(<LucidaTag publicKey="" />);

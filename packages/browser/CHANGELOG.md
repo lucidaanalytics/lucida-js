@@ -2,6 +2,11 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.26
+
+- `callbackConsent(subscribe)` (from `/consent`): follow any consent tool through a callback, not only the built-in bridges.
+- Script loader: `lucidaQueue.push(["ready", (client) => ...])` calls back once Lucida has started, even when pushed after the `lucida:ready` event. No polling needed.
+
 ## 0.1.25
 
 - `getConsentMode()` returns `"bot"` in a browser filtered as automated, so a filtered client no longer looks like an undecided visitor (`consentStatus()` stays `pending`; check `isBotFiltered()` or the mode).

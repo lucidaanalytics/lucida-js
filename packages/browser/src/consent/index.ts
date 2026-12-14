@@ -3,6 +3,8 @@ export {
   tcfToConsent, gcmToConsent, oneTrustToConsent, cookiebotToConsent, cookieMunchToConsent, osanoToConsent, usercentricsToConsent,
 } from "./cmp.js";
 export type { UcService } from "./cmp.js";
+export { callbackConsent } from "./callback.js";
+export type { ConsentUpdate } from "./callback.js";
 import { cookieMunchConsent as followCookieMunch } from "./cmp.js";
 import { consentBanner } from "./ui.js";
 import type { Module } from "../types.js";

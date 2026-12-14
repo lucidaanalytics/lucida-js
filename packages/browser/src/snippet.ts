@@ -67,6 +67,11 @@ export function drain(w: { lucidaQueue?: Command[]; lucida?: Client }, importer?
       pending.push(c);
       return;
     }
+    // ["ready", cb]: cb(client) once started, even when pushed after the `lucida:ready` event fired.
+    if (name === "ready") {
+      if (typeof args[0] === "function") (args[0] as (c: Client) => void)(w.lucida);
+      return;
+    }
     const fn = (w.lucida as unknown as Record<string, unknown>)[name];
     if (typeof fn === "function") (fn as (...a: unknown[]) => unknown).apply(w.lucida, args);
   };

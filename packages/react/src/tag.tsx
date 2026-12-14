@@ -34,6 +34,11 @@ export interface LucidaTagProps {
   guides?: boolean;
   /** Follow Cookie Munch consent (default true; a no-op when no Cookie Munch is on the page). */
   cookieMunch?: boolean;
+  /**
+   * Called once with the client when Lucida has started (instead of polling `window.lucida`). Never called when
+   * the SDK cannot load (blocked by an ad blocker or a network error), so treat it as optional.
+   */
+  onReady?: (client: Client) => void;
 }
 
 export type TagModuleName = "replay" | "heatmaps" | "forms" | "guides" | "webmcp" | "recommendations" | "earlyAccess" | "correlate" | "toolbar" | "inspector";
@@ -110,6 +115,7 @@ export function LucidaTag(p: LucidaTagProps): null {
   const [client, setClient] = useState<Client | null>(null);
   // Init options are read once per key; only the key and uid re-run the start effect.
   const latest = useRef(p);
+  const readied = useRef(false);
   useEffect(() => {
     latest.current = p;
   });
@@ -125,6 +131,10 @@ export function LucidaTag(p: LucidaTagProps): null {
       }
       if (live && c) setClient(c);
       if (live && c && uid) c.identify(uid);
+      if (live && c && !readied.current) {
+        readied.current = true;
+        latest.current.onReady?.(c);
+      }
     });
     return () => {
       live = false;
