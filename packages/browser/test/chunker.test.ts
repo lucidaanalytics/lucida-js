@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChunker } from "../src/replay/chunker.js";
 import { createRing } from "../src/replay/ring.js";
 import { decode, replayFetch, until, wait } from "./replay-helpers.js";
@@ -160,6 +160,98 @@ describe("chunker", () => {
       ["s2", 0],
     ]);
     expect(onSessionChange).toHaveBeenCalledOnce();
+  });
+});
+
+describe("chunker upload resilience", () => {
+  afterEach(() => vi.useRealTimers());
+  beforeEach(() => vi.stubGlobal("CompressionStream", undefined)); // the stream gzip does real I/O that fake timers cannot wait for
+  const seqs = (f: ReturnType<typeof replayFetch>) => f.posts.map((p) => p.chunk.seq);
+  const gaps = (f: ReturnType<typeof replayFetch>) =>
+    f.posts
+      .flatMap((p) => p.chunk.events)
+      .filter((e) => e.type === 5 && (e.data as { tag?: string }).tag === "$replay_gap")
+      .map((e) => (e.data as { payload: Record<string, number> }).payload);
+  const gapOf = (f: ReturnType<typeof replayFetch>) => ({ payload: gaps(f)[0] });
+
+  it("retries 503s with jittered backoff and then delivers, counting the errors", async () => {
+    vi.useFakeTimers();
+    let n = 0;
+    const f = replayFetch({}, () => (n++ < 3 ? 503 : 200));
+    const c = mk(f, { backoff: { random: () => 1 } });
+    c.add({ type: 3 });
+    const done = c.flush();
+    await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000 + 10);
+    await done;
+    expect(seqs(f)).toEqual([0]);
+    expect(c.stats).toMatchObject({ droppedChunks: 0, errors: { "503": 3 } });
+  });
+
+  it("gives up 10 minutes after the first failure, counts it and marks the gap on the next chunk", async () => {
+    vi.useFakeTimers();
+    let down = true;
+    const f = replayFetch({}, () => (down ? 503 : 200));
+    const c = mk(f, { backoff: { random: () => 1 } });
+    c.add({ type: 3 });
+    const done = c.flush();
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    await done;
+    expect(c.stats.droppedChunks).toBe(1);
+    expect(c.stats.droppedBytes).toBeGreaterThan(0);
+    expect(c.stats.errors["503"]).toBeGreaterThan(5);
+    down = false;
+    c.add({ type: 3 });
+    await c.flush();
+    expect(seqs(f)).toEqual([1]);
+    expect(gapOf(f)?.payload).toMatchObject({ dropped_chunks: 1, from_seq: 0, to_seq: 0 });
+  });
+
+  it("honours an HTTP-date Retry-After as a floor", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    let n = 0;
+    const calls: number[] = [];
+    const fn = (async () => {
+      calls.push(Date.now());
+      return n++ === 0
+        ? new Response("{}", { status: 503, headers: { "Retry-After": "Thu, 01 Jan 2026 00:00:20 GMT" } })
+        : new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    const c = mk(replayFetch(), { fetch: fn, backoff: { random: () => 0 } });
+    c.add({ type: 3 });
+    const done = c.flush();
+    await vi.advanceTimersByTimeAsync(21_000);
+    await done;
+    expect(calls[1]! - calls[0]!).toBeGreaterThanOrEqual(19_000);
+  });
+
+  it("caps unsent data by dropping the oldest queued chunks (never the one in flight) and marks the gap", async () => {
+    vi.useFakeTimers();
+    let down = true;
+    const f = replayFetch({}, () => (down ? 503 : 200));
+    const onGap = vi.fn();
+    const c = mk(f, { chunkBytes: 5000, maxBufferBytes: 20_000, onGap, backoff: { random: () => 1 } });
+    const blob = "x".repeat(4000);
+    for (let i = 0; i < 30; i++) c.add({ type: 3, i, blob });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(c.unsent).toBeLessThanOrEqual(20_000);
+    expect(c.stats.droppedChunks).toBeGreaterThan(10);
+    expect(onGap).toHaveBeenCalled();
+    down = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    await c.flush();
+    expect(seqs(f)[0]).toBe(0); // the chunk in flight when the cap hit survived
+    expect(f.posts.length).toBeLessThan(30);
+    expect(gaps(f).reduce((n, g) => n + (g.dropped_chunks ?? 0), 0)).toBeGreaterThan(0); // losses after the last sealed chunk ride on the next one
+    expect(gaps(f)[0]?.from_seq).toBeGreaterThan(0);
+  });
+
+  it("drops a non-retryable 4xx at once and counts it", async () => {
+    const f = replayFetch({}, () => 400);
+    const c = mk(f);
+    c.add({ type: 3 });
+    await c.flush();
+    expect(c.stats).toMatchObject({ droppedChunks: 1, errors: { "400": 1 } });
   });
 });
 

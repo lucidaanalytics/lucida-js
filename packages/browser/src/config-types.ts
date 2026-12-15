@@ -109,6 +109,8 @@ export interface AutocaptureConfig {
   rageClicks?: false | FrustrationConfig;
   /** Dead-click hint (`$deadclick_hint`): waitMs of DOM silence after a click on a non-interactive element (default 700). false = off. */
   deadClicks?: false | { waitMs?: number; ignoreSelectors?: string[] };
+  /** Client-detected `$frustration` kinds (dead_enter, submit_no_response, ...; see the help page). false = none; `disabled` lists kinds to skip. The project setting `frustration_signals` can only turn more off. */
+  frustration?: false | { disabled?: string[] };
   /**
    * `$dead_swipe` on touch screens: a swipe longer than `thresholdPx` (30) after which nothing scrolled or changed within
    * the dead-click wait; at most `maxPerPage` (10) per page load. Off unless set (or `defaults` from 2026-11-29).

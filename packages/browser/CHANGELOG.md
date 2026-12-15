@@ -2,6 +2,15 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.28
+
+- 23 client-detected `$frustration` kinds (`$lc_client_signal: true`): dead_enter, submit_no_response, slow_response, double_submit, validation_loop, input_thrash, field_ping_pong, error_shown, click_error, click_request_failed, copy_error, lost_input, disabled_click, near_miss_click, misclick_shift, refresh_loop, search_loop, tab_away_loop, modal_bounce, scroll_hunt, pinch_zoom, rotate_loop, hover_hunt. Off with `autocapture: {frustration: false}` or `{frustration: {disabled: [...]}}`, or the project setting `frustration_signals`. No typed text, values or query strings.
+- Replay chunks larger than 1 MB no longer fail with 503 (`ingest queue unavailable`) server side; a 413 is now dropped at once instead of retried.
+- Replay upload retries: network errors, 408, 429 and 5xx retry with full-jitter backoff (1 s up to 60 s); `Retry-After` (seconds or HTTP-date, max 5 min) is a floor; a chunk is given up on 10 minutes after its first failure instead of after 5 tries; other 4xx drop at once.
+- Replay buffer is always bounded (10 MB of unsent data): the oldest queued chunks are dropped, never the one in flight, and a `$replay_gap` rrweb custom event (`dropped_chunks`, `dropped_bytes`, `from_seq`, `to_seq`) is added to the next chunk. Same marker when a chunk is given up on.
+- New event props: `$replay_dropped_chunks`, `$replay_dropped_bytes` (cumulative for the page), `$replay_upload_errors` (failed POSTs per status, `0` = network error). `$replay_buffer_size` reflects the bounded buffer.
+- The `replay_record_after_event` rule also skips the minimum-duration hold; its start reason is now `first_sessions_rule` (was `new_user`).
+
 ## 0.1.27
 
 - Replay status: `consent_pending` / `config_pending` instead of a false `no_consent`; every non-recording `$recording_status` carries `$replay_disabled_reason`; `$replay_excluded_reason` (`url_rule`, `sampling`, `trigger_pending`, `minimum_duration`, `never_record_page`, `remote_disabled`); one `$replay_status` event per page when the decision is final.

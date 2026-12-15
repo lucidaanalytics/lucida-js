@@ -4,6 +4,8 @@ import { startContentCapture } from "./content.js";
 import { startDeadSwipes } from "./dead-swipe.js";
 import { startEditCopyCapture } from "./edit-copy.js";
 import { startEventCapture, urlMatches } from "./events.js";
+import { startFrustrationA } from "./frustration-a/index.js";
+import { startFrustrationB } from "./frustration-b/index.js";
 import { startLinkCapture } from "./links.js";
 import { startMediaCapture } from "./media.js";
 import { startPageviews } from "./pageview.js";
@@ -53,6 +55,12 @@ export const autocapture: Module = (host) => {
       // Remote can only turn the frustration hints off; a local false always stays.
       if (r?.dead_clicks === false) cfg.deadClicks = false;
       if (r?.rage_clicks === false) cfg.rageClicks = false;
+      // Client frustration detectors start once the project settings are known (they can only turn kinds off).
+      const local = cfg.frustration;
+      const remote = r?.frustration_signals;
+      if (local === false || remote === false || remoteOff || !on()) return;
+      const disabled = new Set([...(local?.disabled ?? []), ...(typeof remote === "object" ? (remote.disabled ?? []) : [])]);
+      stops.push(startFrustrationA(host, { disabled }), startFrustrationB(host, { disabled }));
     });
   }
   const pv = host.config.capturePageview ?? "history";

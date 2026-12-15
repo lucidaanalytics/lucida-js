@@ -118,9 +118,9 @@ export const replay: Module = (host) => {
     const remote = await host.loadConfig();
     const early = await takePrelude(); // stopped here whatever the config says; sent only if this page records
     const never = policyMatches(remote?.replay_never_record, startUrl) || ((!!manual || late) && policyMatches(remote?.replay_never_record, location.href));
-    const cfg = never ? null : resolveReplay(local, remote);
+    const resolved = never ? null : resolveReplay(local, remote);
     if (mine !== gen) return void (state = "idle");
-    if (!cfg) {
+    if (!resolved) {
       off(never ? "never_record_page" : "remote_disabled");
       report();
       return void (state = "idle");
@@ -137,6 +137,8 @@ export const replay: Module = (host) => {
     }
     const newUser = store.bypass(host.core.sessionId);
     if (newUser) manual = { ...manual, sampling: true };
+    // the first-sessions rule also skips the minimum-duration hold
+    const cfg = newUser ? { ...resolved, min_duration_ms: 0, trigger_groups: resolved.trigger_groups.map((g) => ({ ...g, min_duration_ms: 0 })) } : resolved;
     const sid = host.core.sessionId;
     const groups = cfg.trigger_groups.length > 0;
     // deterministic per session id (same answer on every page and in every SDK); groups sample per group instead
@@ -156,7 +158,7 @@ export const replay: Module = (host) => {
     if (mine !== gen) return void (state = "idle");
     rec = startRecorder(host, cfg, status, manual, early);
     state = "on";
-    if (newUser && status.startReason) status.startReason = "new_user";
+    if (newUser && status.startReason) status.startReason = "first_sessions_rule";
     report();
   };
   const halt = (): void => {

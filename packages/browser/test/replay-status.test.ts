@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createClient } from "../src/client.js";
+import { replayStatus } from "../src/replay/status.js";
 import { replay } from "../src/replay/index.js";
 import type { Client } from "../src/index.js";
 import { fakeTransport } from "./helpers.js";
@@ -54,13 +55,24 @@ describe("replay status diagnostics", () => {
     expect([...t.events()].filter((e) => e.event === "$replay_status")).toHaveLength(1);
   });
 
-  it("the new-user event starts recording a sampled-out session (start reason new_user)", async () => {
+  it("the new-user event starts recording a sampled-out session (start reason first_sessions_rule)", async () => {
     const { t, client } = boot({ replay_sample_rate: 0, replay_record_after_event: { event: "signed_up", sessions: 3 } });
     await until(() => [...t.events()].some((e) => e.event === "$replay_status"), 4000, client);
     expect(client.replay.isRecording()).toBe(false);
     client.capture("signed_up");
     await until(() => client.replay.isRecording());
     expect(client.replay.isRecording()).toBe(true);
-    expect((await probe(t, client))?.$session_recording_start_reason).toBe("new_user");
+    expect((await probe(t, client))?.$session_recording_start_reason).toBe("first_sessions_rule");
+  });
+});
+
+describe("upload health props", () => {
+  it("reports drops and per-status upload errors only when there are some", () => {
+    const st = replayStatus();
+    expect(st.props("s")).not.toHaveProperty("$replay_upload_errors");
+    st.upload = () => ({ droppedChunks: 0, droppedBytes: 0, errors: {} });
+    expect(st.props("s")).not.toHaveProperty("$replay_upload_errors");
+    st.upload = () => ({ droppedChunks: 2, droppedBytes: 900, errors: { "503": 4, "0": 1 } });
+    expect(st.props("s")).toMatchObject({ $replay_dropped_chunks: 2, $replay_dropped_bytes: 900, $replay_upload_errors: { "503": 4, "0": 1 } });
   });
 });

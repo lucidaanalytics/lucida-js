@@ -22,7 +22,7 @@ export type StartReason =
   | "linked_flag_matched"
   | "trigger_group_matched"
   | "frustration_detected"
-  | "new_user";
+  | "first_sessions_rule";
 
 const ACK_KEY = "lc_replay_ack";
 const readAck = (): string[] => {
@@ -78,6 +78,8 @@ export function replayStatus() {
     rrwebErrors: 0,
     /** Unsent recording bytes (open chunk plus chunks waiting to be posted). */
     bufferBytes: undefined as (() => number) | undefined,
+    /** Upload health of the chunker: chunks/bytes lost and failed POSTs per status. */
+    upload: undefined as (() => { droppedChunks: number; droppedBytes: number; errors: Record<string, number> }) | undefined,
     throttled: undefined as (() => number) | undefined,
   };
   return Object.assign(s, {
@@ -118,6 +120,12 @@ export function replayStatus() {
       if (s.rrwebErrors) p.$replay_rrweb_error_count = s.rrwebErrors;
       const b = s.bufferBytes?.();
       if (b) p.$replay_buffer_size = b;
+      const u = s.upload?.();
+      if (u?.droppedChunks) {
+        p.$replay_dropped_chunks = u.droppedChunks;
+        p.$replay_dropped_bytes = u.droppedBytes;
+      }
+      if (u && Object.keys(u.errors).length) p.$replay_upload_errors = { ...u.errors };
       const th = s.throttled?.();
       if (th) p.$replay_throttled_mutations = th;
       return p;

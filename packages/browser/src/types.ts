@@ -215,6 +215,8 @@ export interface RemoteConfig {
   /** `false`: no `$deadclick_hint` / `$rageclick` hints on clicks (project setting). Absent = true; a local `false` always wins. */
   dead_clicks?: boolean;
   rage_clicks?: boolean;
+  /** Client frustration kinds: false = none, `{disabled: [...]}` = all but these. Absent = all. */
+  frustration_signals?: boolean | { disabled?: string[] };
   /** Mirrors go/gateway ProjectConfig. */
   session_recording?: boolean;
   replay_sample_rate?: number;

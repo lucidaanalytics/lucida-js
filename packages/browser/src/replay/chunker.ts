@@ -1,7 +1,7 @@
-import { backoffDelay, isRetryable } from "@lucida-analytics/sdk-core";
-import type { BackoffOptions } from "@lucida-analytics/sdk-core";
 import { MAX_CHUNK_BYTES } from "./config.js";
 import { gzipAsync, gzipBytes } from "./gzip.js";
+import { isRetryable, jitterDelay, retryAfterMs } from "./retry.js";
+import type { JitterOptions } from "./retry.js";
 
 export interface ChunkerOptions {
   /** POST /v1/replay URL (without query). */
@@ -19,8 +19,11 @@ export interface ChunkerOptions {
   onSessionChange?: () => void;
   /** Called when a chunk was given up on (rejected or retries spent): the stream has a hole, so the caller takes a fresh full snapshot. */
   onGap?: () => void;
-  maxRetries?: number;
-  backoff?: BackoffOptions;
+  /** Give up on a chunk this long (ms, default 10 min) after its first failed attempt. */
+  giveUpMs?: number;
+  /** Cap on unsent bytes (open chunk plus queued chunks, default 10 MB); the oldest queued chunks are dropped beyond it. */
+  maxBufferBytes?: number;
+  backoff?: JitterOptions;
   log?: (...a: unknown[]) => void;
 }
 
@@ -32,9 +35,12 @@ interface Chunk {
   session: string;
   seq: number;
   tries: number;
+  firstFailAt?: number;
 }
 
 const MAX_PENDING_BYTES = 8_000_000;
+const MAX_BUFFER_BYTES = 10_000_000;
+const GIVE_UP_MS = 600_000;
 const BEACON_LIMIT = 60_000;
 
 /**
@@ -52,11 +58,32 @@ export function createChunker(o: ChunkerOptions) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pumping: Promise<void> | undefined;
   const pending: Chunk[] = [];
+  let inflight: Chunk | undefined;
+  let gap: { chunks: number; bytes: number; from: number; to: number } | undefined; // lost since the last marker
+  let enforcing = false;
+  const stats = { droppedChunks: 0, droppedBytes: 0, errors: {} as Record<string, number> };
 
   const pendingBytes = (): number => pending.reduce((n, c) => n + c.json.length, 0);
 
+  /** Record a lost chunk; a `$replay_gap` marker rides on the next chunk so the player shows the hole. */
+  const lose = (c: Chunk): void => {
+    stats.droppedChunks++;
+    stats.droppedBytes += c.json.length;
+    gap = gap
+      ? { chunks: gap.chunks + 1, bytes: gap.bytes + c.json.length, from: Math.min(gap.from, c.seq), to: Math.max(gap.to, c.seq) }
+      : { chunks: 1, bytes: c.json.length, from: c.seq, to: c.seq };
+  };
+
+  const marker = (): string => {
+    const g = gap as NonNullable<typeof gap>;
+    gap = undefined;
+    const payload = { dropped_chunks: g.chunks, dropped_bytes: g.bytes, from_seq: g.from, to_seq: g.to };
+    return JSON.stringify({ type: 5, timestamp: Date.now(), data: { tag: "$replay_gap", payload } });
+  };
+
   const seal = (): void => {
     if (!parts.length) return;
+    if (gap) parts.unshift(marker());
     const { sessionId, windowId } = o.ids();
     if (lastSession && lastSession !== sessionId) {
       seq = 0;
@@ -66,13 +93,14 @@ export function createChunker(o: ChunkerOptions) {
     pending.push({ json: render(sessionId, windowId, seq, parts), parts, window: windowId, session: sessionId, seq: seq++, tries: 0 });
     parts = [];
     bytes = 0;
+    enforce();
   };
 
   const render = (sessionId: string, windowId: string, n: number, events: string[]): string =>
     `{"api_key":${JSON.stringify(o.apiKey)},"session_id":${JSON.stringify(sessionId)},` +
     `"window_id":${JSON.stringify(windowId)},"seq":${n},"events":[${events.join(",")}]}`;
 
-  // Retry-After (whole seconds, capped at 5 min) is a floor under the backoff delay.
+  // Retry-After (seconds or HTTP-date, capped at 5 min) is a floor under the backoff delay.
   let serverWaitMs = 0;
   const post = async (c: Chunk): Promise<number> => {
     try {
@@ -84,8 +112,7 @@ export function createChunker(o: ChunkerOptions) {
         credentials: "omit",
         keepalive: z.length < BEACON_LIMIT,
       });
-      const ra = r.headers?.get?.("Retry-After")?.trim() ?? "";
-      serverWaitMs = /^\d+$/.test(ra) ? Math.min(Number(ra), 300) * 1000 : 0;
+      serverWaitMs = retryAfterMs(r.headers?.get?.("Retry-After"));
       return r.status;
     } catch {
       return 0;
@@ -97,21 +124,49 @@ export function createChunker(o: ChunkerOptions) {
     pumping ??= (async () => {
       while (pending.length && !held && !dead) {
         const c = pending[0] as Chunk;
+        inflight = c;
         const status = await post(c);
+        inflight = undefined;
+        if (dead) return;
         if (status >= 200 && status < 300) {
-          pending.shift();
+          pending.splice(pending.indexOf(c), 1);
           o.onSent?.(c.session, c.json.length);
+          continue;
         }
-        else if (!isRetryable(status) || ++c.tries > (o.maxRetries ?? 5)) {
+        stats.errors[status] = (stats.errors[status] ?? 0) + 1;
+        const now = Date.now();
+        c.firstFailAt ??= now;
+        if (!isRetryable(status) || now - c.firstFailAt > (o.giveUpMs ?? GIVE_UP_MS)) {
           o.log?.("replay chunk dropped", c.seq, status);
-          pending.shift();
+          pending.splice(pending.indexOf(c), 1);
+          lose(c);
           o.onGap?.();
-        } else await new Promise((r) => setTimeout(r, Math.max(serverWaitMs, backoffDelay(c.tries - 1, o.backoff))));
+        } else await new Promise((r) => setTimeout(r, Math.max(serverWaitMs, jitterDelay(c.tries++, o.backoff))));
       }
     })().finally(() => {
       pumping = undefined;
     });
     return pumping;
+  };
+
+  /** Keep unsent data under the cap: drop the oldest queued chunks (never the one in flight). */
+  const enforce = (): void => {
+    if (enforcing) return;
+    const cap = o.maxBufferBytes ?? MAX_BUFFER_BYTES;
+    let dropped = false;
+    while (bytes + pendingBytes() > cap) {
+      const i = pending.findIndex((c) => c !== inflight);
+      if (i < 0) break;
+      lose(pending.splice(i, 1)[0] as Chunk);
+      dropped = true;
+    }
+    if (!dropped) return;
+    enforcing = true; // the fresh snapshot is itself added through here
+    try {
+      o.onGap?.();
+    } finally {
+      enforcing = false;
+    }
   };
 
   const arm = (): void => {
@@ -138,6 +193,7 @@ export function createChunker(o: ChunkerOptions) {
       if (bytes && bytes + s.length > o.chunkBytes) void flush();
       parts.push(s);
       bytes += s.length + 1;
+      enforce();
       if (bytes >= o.chunkBytes) void flush();
       else arm();
     },
@@ -180,6 +236,10 @@ export function createChunker(o: ChunkerOptions) {
     /** Uncompressed bytes not yet accepted by the gateway (open chunk plus queued chunks). */
     get unsent(): number {
       return bytes + pendingBytes();
+    },
+    /** Upload health for the page: chunks and bytes lost, and failed attempts per status (0 = network error). */
+    get stats(): { droppedChunks: number; droppedBytes: number; errors: Record<string, number> } {
+      return stats;
     },
     get seq(): number {
       return seq;
