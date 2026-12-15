@@ -232,3 +232,15 @@ export function lucidaRecords(owner: ReplayOwner | undefined): boolean {
   if (owner) return true;
   return (globalThis as WatchtowerGlobal).__WATCHTOWER__?.replayActive !== true;
 }
+
+export interface NewUserRule {
+  event: string;
+  sessions: number;
+}
+
+/** Remote `replay_record_after_event` (`{event, sessions}`): record the next `sessions` sessions after `event`. Remote config is untrusted, so shape-checked. */
+export function newUserRule(remote: RemoteConfig | null | undefined): NewUserRule | undefined {
+  const v = (remote as { replay_record_after_event?: Partial<NewUserRule> } | null | undefined)?.replay_record_after_event;
+  if (!v || typeof v.event !== "string" || !v.event || typeof v.sessions !== "number" || !(v.sessions >= 1)) return undefined;
+  return { event: v.event, sessions: Math.min(100, Math.floor(v.sessions)) };
+}

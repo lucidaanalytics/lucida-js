@@ -1,3 +1,4 @@
+import { matchFailure, observeFailures } from "../netfail.js";
 import type { Host, WatchtowerLike } from "../types.js";
 
 /** Watchtower `error` hook payload (needs `@watchtowerobservability/browser` 0.5.0 or later). */
@@ -75,6 +76,7 @@ function subscribe(host: Host, wt: WatchtowerLike): () => void {
   };
 
   const resources = new Set<string>();
+  const failures = observeFailures(host.config.apiHost);
   const onError = (e: WtErrorEvent): void => {
     const msg = String(e.message ?? "");
     const res = RESOURCE.exec(msg);
@@ -88,7 +90,9 @@ function subscribe(host: Host, wt: WatchtowerLike): () => void {
     }
     // CSP reports are not JS errors either; `captureCspViolations` records them as `$csp_violation`.
     if (CSP.test(msg)) return;
+    const hit = matchFailure(failures.recent(), msg);
     host.client.capture("$exception_seen", {
+      ...(hit ? { request_url: hit.request_url, request_method: hit.request_method, response_status: hit.response_status, ...(hit.request_initiator ? { request_initiator: hit.request_initiator } : {}) } : {}),
       wt_event_id: e.event_id,
       wt_trace_id: e.trace_id,
       message: msg.slice(0, 300),
@@ -119,5 +123,5 @@ function subscribe(host: Host, wt: WatchtowerLike): () => void {
     };
   const offs = [wt.on?.("error", safe(onError) as never), wt.on?.("vital", safe(onVital) as never)];
   host.onUnload(() => [...pages.keys()].forEach(emit));
-  return () => offs.forEach((f) => f?.());
+  return () => (offs.forEach((f) => f?.()), failures.stop());
 }

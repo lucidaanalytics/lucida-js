@@ -2,6 +2,13 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.27
+
+- Replay status: `consent_pending` / `config_pending` instead of a false `no_consent`; every non-recording `$recording_status` carries `$replay_disabled_reason`; `$replay_excluded_reason` (`url_rule`, `sampling`, `trigger_pending`, `minimum_duration`, `never_record_page`, `remote_disabled`); one `$replay_status` event per page when the decision is final.
+- `$exception_seen` carries the failed request (`request_url` without query, `request_method`, `response_status`, `request_initiator`).
+- `$landmark` on autocapture clicks; `$deadclick_hint` carries `$el_text` and `$landmark`; `$repeated_navigation_hint` / `$rapid_backtrack_hint` with `$frustration_paths`.
+- Replay: remote `replay_record_after_event` `{event, sessions}` records the next sessions after that event (start reason `new_user`, `lc_replay_new_user` in storage).
+
 ## 0.1.26
 
 - `callbackConsent(subscribe)` (from `/consent`): follow any consent tool through a callback, not only the built-in bridges.

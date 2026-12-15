@@ -1,6 +1,7 @@
 import type { Module, ReplayStartOverride } from "../types.js";
 import type { Recorder, RrEvent } from "./recorder.js";
-import { excludedBy, lucidaRecords, policyMatches, resolveReplay } from "./config.js";
+import { excludedBy, lucidaRecords, newUserRule, policyMatches, resolveReplay } from "./config.js";
+import { newUserStore } from "./newuser.js";
 import { replayStatus } from "./status.js";
 import { sampled } from "./groups.js";
 import { attachReplayUrl } from "./support.js";
@@ -54,6 +55,16 @@ export const replay: Module = (host) => {
   let gen = 0;
   let userStopped = false; // replay.stop() holds auto-start off until replay.start()
   const startUrl = location.href; // a session that starts on a never-record page is never recorded
+  // `$replay_status`: one event per page and decision, so the session's outcome is in the data even after a one-pageview bounce.
+  let reported = "";
+  const report = (): void => {
+    const props = status.props(host.core.sessionId);
+    const key = `${props.$recording_status}|${props.$replay_disabled_reason ?? ""}|${props.$replay_excluded_reason ?? ""}`;
+    if (key === reported) return;
+    reported = key;
+    host.client.capture("$replay_status", props);
+  };
+  let newUserWatch = false;
   const consented = (): boolean => host.core.hasConsent("analytics") && host.core.hasConsent("replay");
   // Cross-origin frames: the page shares its consent with allowed frames; a frame may take it (no second banner).
   const xo = local.crossOriginIframes;
@@ -85,12 +96,20 @@ export const replay: Module = (host) => {
   };
   if (host.core.consent.resolving) openPrelude(import("./recorder.js"));
 
+  // Consent not answered yet (geo default resolving) is not a denial.
+  const pendingOr = (why: string): void => {
+    if (!host.core.consent.resolving) return off(why);
+    status.status = "awaiting_config";
+    status.disabledReason = "consent_pending";
+  };
+
   /** A manual start (replay.start()) skips sampling and, when asked, triggers; consent, owner, remote kill-switch and never-record pages still apply. */
   const start = async (manual?: ReplayStartOverride, late = false): Promise<void> => {
     if (state !== "idle") return;
-    if (!consented()) return off("no_consent");
+    if (!consented()) return pendingOr("no_consent");
     state = "starting";
     status.status = "awaiting_config";
+    status.disabledReason = "config_pending";
     const mine = ++gen;
     // Fetch the recorder chunk alongside the config, not after it: the landing page starts recording sooner.
     const recorder = import("./recorder.js");
@@ -103,8 +122,21 @@ export const replay: Module = (host) => {
     if (mine !== gen) return void (state = "idle");
     if (!cfg) {
       off(never ? "never_record_page" : "remote_disabled");
+      report();
       return void (state = "idle");
     }
+    const rule = newUserRule(remote);
+    const store = newUserStore(host.core.storage);
+    if (rule && !newUserWatch) {
+      newUserWatch = true;
+      host.onCapture((e) => {
+        if (e.event !== rule.event || !consented()) return;
+        store.arm(rule.sessions, host.core.sessionId); // storage write only with replay consent
+        if (!userStopped) void start(undefined, true); // this session records from now on
+      });
+    }
+    const newUser = store.bypass(host.core.sessionId);
+    if (newUser) manual = { ...manual, sampling: true };
     const sid = host.core.sessionId;
     const groups = cfg.trigger_groups.length > 0;
     // deterministic per session id (same answer on every page and in every SDK); groups sample per group instead
@@ -114,6 +146,8 @@ export const replay: Module = (host) => {
     if (!sampledIn) {
       status.excludedBy = excludedBy(location.href, cfg.include_urls, cfg.exclude_urls);
       status.status = status.excludedBy ? "excluded" : "sampled"; // an excluded URL is not a sampling miss
+      status.disabledReason = undefined;
+      report();
       return void (state = "idle");
     }
     status.status = "lazy_loading";
@@ -122,6 +156,8 @@ export const replay: Module = (host) => {
     if (mine !== gen) return void (state = "idle");
     rec = startRecorder(host, cfg, status, manual, early);
     state = "on";
+    if (newUser && status.startReason) status.startReason = "new_user";
+    report();
   };
   const halt = (): void => {
     gen++; // cancels a start in flight
@@ -155,7 +191,7 @@ export const replay: Module = (host) => {
     } else {
       void takePrelude();
       halt();
-      off("no_consent");
+      pendingOr("no_consent");
     }
   });
   void start();

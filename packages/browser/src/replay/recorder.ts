@@ -189,6 +189,7 @@ export function startRecorder(
   applyPage();
 
   status.bufferBytes = () => chunker.unsent;
+  status.holding = () => chunker.held;
   const throttle = cfg.mutationThrottle ? mutationThrottle(cfg.mutationThrottle) : undefined;
   status.throttled = () => throttle?.dropped ?? 0;
   const origin = (u: string | undefined): string[] => {

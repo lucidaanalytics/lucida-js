@@ -84,6 +84,6 @@ export function watchQuiet(host: Host, waitMs: number, onQuiet: () => void): voi
  * the click, if no DOM mutation, scroll or text selection happens within `waitMs`, send `$deadclick_hint` with the
  * same selector. Non-interactive targets only: interactive ones usually act through JS we cannot see.
  */
-export function watchDeadClick(host: Host, selector: string, waitMs = DEAD_WAIT_MS): void {
-  watchQuiet(host, waitMs, () => host.client.capture("$deadclick_hint", { $selector: selector, $no_mutation_ms: waitMs }));
+export function watchDeadClick(host: Host, selector: string, waitMs = DEAD_WAIT_MS, extra: Props = {}): void {
+  watchQuiet(host, waitMs, () => host.client.capture("$deadclick_hint", { $selector: selector, ...extra, $no_mutation_ms: waitMs }));
 }

@@ -227,6 +227,8 @@ export interface RemoteConfig {
   replay_block_selectors?: string[];
   replay_url_blocklist?: string[];
   replay_never_record?: string[];
+  /** Record the next sessions after this event, bypassing sampling (`{event: "signed_up", sessions: 3}`). */
+  replay_record_after_event?: { event: string; sessions: number } | null;
   /** Recording rules (settings.sdk); see replay/groups.ts. */
   replay_trigger_groups?: TriggerGroup[];
   replay_min_duration_ms?: number;

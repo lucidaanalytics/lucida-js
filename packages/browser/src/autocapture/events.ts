@@ -62,7 +62,7 @@ export function startEventCapture(host: Host, cfg: AutocaptureConfig, enabled: (
       $elements: chain,
       $elements_chain: chainToString(chain),
       ...(text ? { $el_text: text } : {}),
-      ...(type === "click" ? clickProps(host, ev as MouseEvent, target, !!interactive, cfg) : {}),
+      ...(type === "click" ? clickProps(host, ev as MouseEvent, target, !!interactive, cfg, text) : {}),
     });
   };
 

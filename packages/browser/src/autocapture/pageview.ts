@@ -1,6 +1,7 @@
 import { uuidv7 } from "@lucida-analytics/sdk-core";
 import type { Host } from "../types.js";
 import { engagementTimer } from "./engagement.js";
+import { navFrustration } from "./nav-frustration.js";
 import { hasPageviewRules, pageviewSnapshot, snapshotWait } from "./snapshot-props.js";
 
 const safePath = (u: string): string => {
@@ -88,6 +89,7 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
   let shownAt = Date.now();
   let scroll = scrollTracker(root);
   const engaged = engagementTimer();
+  const navHint = navFrustration(host);
   let leftUrl: string | undefined;
   // `$pageview_id` names the current pageview on it and on every later event; `$prev_pageview_id` links the next one back.
   let pageviewId: string | undefined;
@@ -147,6 +149,7 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
     seen = location.href;
     if (!watch || !differs(before, seen, watch)) return;
     const prev = url;
+    if (safePath(prev) !== safePath(location.href)) navHint(safePath(prev), safePath(location.href));
     leave();
     scroll.stop();
     const left = new Date(shownAt);

@@ -1,11 +1,11 @@
 {
-  "version": "0.1.9",
+  "version": "0.1.16",
   "sha256": {
-    "lucida_0.1.9_darwin_amd64.tar.gz": "269147020a6b184c3994f1b394f90981eb83733b0a67d7ec643ef55cd6c67c44",
-    "lucida_0.1.9_darwin_arm64.tar.gz": "f8ee4d9a019df74292c1bfce0a98851905d13da7786488887edbbb2bee48c9c1",
-    "lucida_0.1.9_linux_amd64.tar.gz": "2794a1e3490a575347186f56d2ad7a2127441f22a86f58b6c814935bf79bf1f6",
-    "lucida_0.1.9_linux_arm64.tar.gz": "131f9a1603bf7a0a26ba2c16673fbb8d808de9a8b7fb19ceb133ccb1092881fc",
-    "lucida_0.1.9_windows_amd64.zip": "459ea2f496406bf226f71a83b1606feced54d69c99eb3c15b400f7643298cb35",
-    "lucida_0.1.9_windows_arm64.zip": "cb2b4f2f04b5cf4ae56f1530d8f7c8c69123ab0016f3d400c22ebc0ffa804373"
+    "lucida_0.1.16_darwin_amd64.tar.gz": "c8138612ada8323c8cf48f41eee6fbcd49b2610d9893d4f2949d822bb49c6020",
+    "lucida_0.1.16_darwin_arm64.tar.gz": "ca0a9f07476381426465d6663c6deff27e35d289c230a82213252c173c2752e3",
+    "lucida_0.1.16_linux_amd64.tar.gz": "ad1f1176627c0f51eb22dfd763b6462999c1737b75207d71ce339120036280a4",
+    "lucida_0.1.16_linux_arm64.tar.gz": "e076a13f38293bade7bfe76133d3a80c6c0ce4fa752f2c6dac5cf751bcb09a8a",
+    "lucida_0.1.16_windows_amd64.zip": "649f96372e2e0f0019d7f773ec0abb984eab4f71acfa4494a252f2a0ab2748f9",
+    "lucida_0.1.16_windows_arm64.zip": "33688b998873f0f51c812d505af14f541e6384bec47685daf71c90c2ecc21451"
   }
 }

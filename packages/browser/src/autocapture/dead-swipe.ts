@@ -1,5 +1,5 @@
 import type { AutocaptureConfig, Host } from "../types.js";
-import { cssSelector } from "./click.js";
+import { cssSelector, landmarkOf } from "./click.js";
 import { DEAD_WAIT_MS, watchQuiet } from "./frustration.js";
 
 export type SwipeDirection = "left" | "right" | "up" | "down";
@@ -39,7 +39,7 @@ export function startDeadSwipes(host: Host, cfg: AutocaptureConfig, enabled: () 
       host.client.capture("$dead_swipe", {
         $swipe_direction: swipeDirection(dx, dy),
         $swipe_distance: Math.round(distance),
-        ...(s.target ? { $selector: cssSelector(s.target) } : {}),
+        ...(s.target ? { $selector: cssSelector(s.target), ...(landmarkOf(s.target) ? { $landmark: landmarkOf(s.target) } : {}) } : {}),
       }),
     );
   };
