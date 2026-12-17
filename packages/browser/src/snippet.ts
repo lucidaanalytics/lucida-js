@@ -1,5 +1,6 @@
 import { DEFAULT_HOST, LIB_VERSION } from "./client.js";
 import { isExtensionPage, loadModules, resolveAssetHost } from "./delivery.js";
+import { cookieMunchBridge } from "./consent/cmp.js";
 import { exposeGlobal } from "./global.js";
 import { init } from "./index.js";
 import type { Importer } from "./delivery.js";
@@ -19,6 +20,19 @@ const scriptOrigin = ((): string | undefined => {
     return undefined;
   }
 })();
+
+/** `data-consent="cookiemunch"` / `data-category` on the loader's own script tag (read while it runs, like `scriptOrigin`). */
+const tagCookieMunch = ((): { category?: string } | undefined => {
+  const d = typeof document === "undefined" ? undefined : (document.currentScript as HTMLScriptElement | null)?.dataset;
+  return d?.consent === "cookiemunch" ? (d.category ? { category: d.category } : {}) : undefined;
+})();
+
+/** The config and extra modules for Cookie Munch auto-follow (`cookieMunch` option or the script tag): strict opt_in plus the bridge. */
+function withCookieMunch(cfg: BrowserConfig, tag = tagCookieMunch): { cfg: BrowserConfig; extra: Module[] } {
+  const o = cfg.cookieMunch === undefined ? tag : cfg.cookieMunch === true ? (tag ?? {}) : cfg.cookieMunch || undefined;
+  if (!o) return { cfg, extra: [] };
+  return { cfg: { ...cfg, consent: { ...cfg.consent, mode: "opt_in" } }, extra: [cookieMunchBridge({ ...o, strict: true })] };
+}
 
 /**
  * The `modules` named in the init config, loaded from `<assetHost>/static/v<this version>/`. Extension mode never
@@ -49,11 +63,12 @@ export function drain(w: { lucidaQueue?: Command[]; lucida?: Client }, importer?
     if (name === "init") {
       if (w.lucida || initCalled) return;
       initCalled = true;
-      const cfg = (args[1] ?? {}) as BrowserConfig;
+      const cm = withCookieMunch((args[1] ?? {}) as BrowserConfig);
+      const cfg = cm.cfg;
       const boot = (mods: Module[]): void => {
         // A Lucida-hosted loader (no assetHost) sits on the app host, so replay links point there, not at the capture host.
         const ui = !cfg.uiHost && !cfg.assetHost && scriptOrigin ? { uiHost: scriptOrigin } : {};
-        w.lucida = init(String(args[0]), { ...ui, ...cfg }, mods);
+        w.lucida = init(String(args[0]), { ...ui, ...cfg }, [...cm.extra, ...mods]);
         exposeGlobal(w.lucida, true, w as unknown as Window);
         const later = pending;
         pending = [];

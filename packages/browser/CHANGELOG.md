@@ -2,6 +2,11 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.29 (2026-12-17)
+
+- Script loader: Cookie Munch auto-follow. `<script src=".../lucida.js" data-consent="cookiemunch" data-category="statistics">` or the init option `cookieMunch: true | { category }` forces `opt_in`, sends and stores nothing until Cookie Munch has answered with the category granted (no answer = not granted, and an earlier stored decision is ignored until it does), then `optIn`; a revoke is `optOut` (replay stopped, buffer discarded).
+- `cookieMunchBridge({ category, strict })`: `category` names the Cookie Munch category that gates analytics (default `statistics`); `strict` ignores a decision stored before Cookie Munch answers.
+
 ## 0.1.28
 
 - 23 client-detected `$frustration` kinds (`$lc_client_signal: true`): dead_enter, submit_no_response, slow_response, double_submit, validation_loop, input_thrash, field_ping_pong, error_shown, click_error, click_request_failed, copy_error, lost_input, disabled_click, near_miss_click, misclick_shift, refresh_loop, search_loop, tab_away_loop, modal_bounce, scroll_hunt, pinch_zoom, rotate_loop, hover_hunt. Off with `autocapture: {frustration: false}` or `{frustration: {disabled: [...]}}`, or the project setting `frustration_signals`. No typed text, values or query strings.

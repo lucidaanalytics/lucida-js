@@ -36,6 +36,12 @@ export interface DeliveryConfig {
   assetHost?: string;
   /** Classic script only: modules to load from `assetHost` before the client starts. Refused in extension mode. */
   modules?: LazyModuleName[];
+  /**
+   * Classic script only: follow Cookie Munch. Forces `consent.mode: "opt_in"`; nothing is sent or stored until
+   * `CookieMunch` has an answer with the category granted (default `statistics`), then optIn; a revoke is optOut.
+   * Also set by `<script data-consent="cookiemunch" data-category="...">`. With `createClient`, pass `cookieMunchBridge()` instead.
+   */
+  cookieMunch?: boolean | { category?: string };
   /** Rewrite the path of every request to `apiHost` / `flagsApiHost` (e.g. `/v1/batch` -> `/a/e`) for proxies that rename routes. */
   rewritePath?: (path: string) => string;
   /** CSP nonce put on every `<style>` the SDK injects (guides, experiment anti-flicker veil). */

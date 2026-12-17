@@ -62,8 +62,8 @@ function noteCategories(host: Host, snapshot: Record<string, unknown>): void {
 }
 
 /** Cookie Munch snapshot (`CookieMunch.consent`): statistics = analytics + replay (or analytics only, with `replayCategory` naming a separate Cookie Munch category for replay), marketing = marketing. `preferences` has no Lucida category (it gates the site's own storage, not Lucida's). */
-export function cookieMunchToConsent(c: CmSnapshot, replayCategory?: string): Update {
-  return { analytics: !!c.statistics, replay: replayCategory ? !!c[replayCategory] : !!c.statistics, marketing: !!c.marketing };
+export function cookieMunchToConsent(c: CmSnapshot, replayCategory?: string, category = "statistics"): Update {
+  return { analytics: !!c[category], replay: replayCategory ? !!c[replayCategory] : !!c[category], marketing: !!c.marketing };
 }
 
 /** Follow an IAB TCF v2.2 CMP (`window.__tcfapi`); waits up to 10 s for the CMP to appear. */
@@ -270,16 +270,19 @@ function receiptOf(cm: CmGlobal, e?: Event): string | undefined {
 
 /**
  * Cookie Munch bridge with options. `replayCategory`: name of a custom Cookie Munch category that gates session
- * replay on its own (default: replay follows `statistics`).
+ * replay on its own (default: replay follows `statistics`). `category`: the Cookie Munch category that gates analytics
+ * (default `statistics`). `strict`: ignore a decision stored before Cookie Munch answers.
  */
-export function cookieMunchBridge(o: { replayCategory?: string } = {}): Module {
+export function cookieMunchBridge(o: { replayCategory?: string; category?: string; strict?: boolean } = {}): Module {
   return (host) => {
+    // strict: a decision stored before Cookie Munch has answered this page load does not count (no answer = not granted).
+    if (o.strict && (window as { CookieMunch?: CmGlobal }).CookieMunch?.hasResponse !== true) host.client.clearConsent();
     const read = (e?: Event): void => {
       const cm = (window as { CookieMunch?: CmGlobal }).CookieMunch;
       if (!cm?.consent || cm.hasResponse !== true) return;
       noteCategories(host, cm.consent);
       const receiptId = receiptOf(cm, e);
-      applyConsent(host, cookieMunchToConsent(cm.consent, o.replayCategory), "cookiemunch", { ...CMP, ...(receiptId ? { receiptId } : {}) });
+      applyConsent(host, cookieMunchToConsent(cm.consent, o.replayCategory, o.category), "cookiemunch", { ...CMP, ...(receiptId ? { receiptId } : {}) });
     };
     for (const e of CM_EVENTS) window.addEventListener(e, read);
     read();

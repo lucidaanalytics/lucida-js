@@ -131,6 +131,7 @@ inside `[data-lc-unmask]` or the unmask list (a mask selector inside still wins)
   `cookieMunchBridge({ replayCategory: "session_replay" })` (that Cookie Munch category then drives replay, `statistics` only analytics).
   When Cookie Munch exposes a receipt / ledger id (`receiptId`, `consentReceiptId`, `consentId` or `ledgerId`, on the event detail or the
   `CookieMunch` object) it is added to `$consent_updated` as `consent_receipt_id`. See the Cookie Munch help page.
+- **Cookie Munch on the classic script (Unreleased)**: `<script src=".../lucida.js" data-consent="cookiemunch" data-category="statistics">`, or `cookieMunch: true | { category }` in the `init` command. Forces `opt_in`; nothing is sent or stored until Cookie Munch has answered with the category granted (no answer = not granted), then optIn; a revoke is optOut. With the npm package use `cookieMunchBridge({ category, strict: true })`.
 - **Decision cookies for server code**: every CMP bridge (Cookie Munch, Cookiebot, OneTrust, Osano, TCF, Consent Mode, Usercentrics) writes the
   first-party cookie `lc_consent=granted|denied` on each decision (never before one; `Path=/`, one year, `SameSite=Lax`), and on a grant the anonymous
   id as `lc_distinct_id`; a denial removes `lc_distinct_id`. `@lucida-analytics/next` reads them (`@lucida-analytics/next` 0.1.5 and later).
