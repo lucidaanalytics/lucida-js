@@ -1,4 +1,5 @@
-import { isRetryable } from "@lucida-analytics/sdk-core";
+import { isRetryable, type Transport } from "@lucida-analytics/sdk-core";
+import { countEvents } from "./transport.js";
 
 /** One finished /v1/batch send as `onRequest` sees it. Never carries the body or the key. */
 export interface RequestInfo {
@@ -13,7 +14,7 @@ export interface RequestInfo {
   /** Bytes sent in the final try (after gzip). */
   bytes: number;
   gzip: boolean;
-  /** From the gateway's response; null when absent (non-2xx, or a custom `transport`). */
+  /** From the gateway's response; null when absent (non-2xx, or a custom `transport` that returns no `json`). */
   accepted: number | null;
   rejected: { index: number; reason: string }[] | null;
   warnings: { index: number; kind: string; detail?: string }[] | null;
@@ -58,5 +59,27 @@ export function requestReporter(hook: (info: RequestInfo) => unknown, maxRetries
     } catch {
       /* a throwing hook never affects delivery */
     }
+  };
+}
+
+/**
+ * Reports every try of a custom `transport` to `onRequest`. The transport may return `json` (the gateway's parsed
+ * answer) next to `status` to fill `accepted`, `rejected` and `warnings`; `bytes` is the body before any gzip the
+ * transport does, and `gzip` is false.
+ */
+export function reportingTransport(inner: Transport, onAttempt: (a: AttemptInfo) => void): Transport {
+  return {
+    async send(url, body, opts) {
+      const t0 = Date.now();
+      let r: Awaited<ReturnType<Transport["send"]>> & { json?: unknown };
+      try {
+        r = await inner.send(url, body, opts);
+      } catch (e) {
+        onAttempt({ status: 0, latencyMs: Date.now() - t0, events: countEvents(body), bytes: Buffer.byteLength(body), gzip: false });
+        throw e;
+      }
+      onAttempt({ status: r.status, latencyMs: Date.now() - t0, events: countEvents(body), bytes: Buffer.byteLength(body), gzip: false, response: r.json });
+      return r;
+    },
   };
 }

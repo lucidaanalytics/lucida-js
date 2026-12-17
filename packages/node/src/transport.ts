@@ -15,7 +15,7 @@ export interface NodeTransportOptions {
   onAttempt?: (a: AttemptInfo) => void;
 }
 
-const countEvents = (body: string): number => {
+export const countEvents = (body: string): number => {
   try {
     const b = (JSON.parse(body) as { batch?: unknown[] }).batch;
     return Array.isArray(b) ? b.length : 0;

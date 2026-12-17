@@ -69,7 +69,7 @@ For a worker or API process that emits events in bulk.
   `{ status, latencyMs, attempts, events, bytes, gzip, accepted, rejected, warnings }`. `latencyMs` is time on the wire
   across attempts, `attempts` counts tries, `accepted`/`rejected`/`warnings` come from the gateway's `/v1/batch`
   response and are `null` when absent (non-2xx). It never gets the body or the key, and a throwing hook is ignored.
-  It works with the built-in transport (not a custom `transport`).
+  It also works with a custom `transport`: return `{ status, json }` from `send` (`json` is the gateway's parsed answer) to fill `accepted`, `rejected` and `warnings`; without `json` they are null. Retries are counted either way.
 - **Durable `outbox`**: `outbox: { push(events), drain(max), ack?(uuids) }` (each may be sync or async) replaces the
   in-memory queue. `capture` pushes to it, the flusher drains up to `maxBatchSize` events, sends, then calls
   `ack(uuids)`; a failed send leaves events stored and retries later, and a restarted process drains what a crashed one

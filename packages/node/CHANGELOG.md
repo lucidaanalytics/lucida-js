@@ -1,5 +1,9 @@
 # Changelog: @lucida-analytics/node
 
+## 0.1.11 (2026-12-17)
+
+- `onRequest` now works with a custom `transport` too: every try is timed and folded into one report per batch. Return `json` (the gateway's parsed answer) next to `status` from your transport's `send` to fill `accepted`, `rejected` and `warnings`; `bytes` is the body before any gzip your transport does.
+
 ## 0.1.10 (2026-12-17)
 
 - The npm package now includes this CHANGELOG.

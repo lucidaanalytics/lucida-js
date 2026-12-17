@@ -12,11 +12,11 @@ import type { FlagDetails, FlagOptions } from "./flags.js";
 import { LruSet } from "./lru.js";
 import { OutboxFlusher } from "./outbox.js";
 import type { Outbox } from "./outbox.js";
-import { requestReporter } from "./requests.js";
+import { reportingTransport, requestReporter } from "./requests.js";
 import type { RequestInfo } from "./requests.js";
 import { nodeTransport } from "./transport.js";
 
-export const LIB_VERSION = "0.1.10";
+export const LIB_VERSION = "0.1.11";
 const LIB = "lucida-node";
 const MAX_BATCH = 1000;
 
@@ -62,7 +62,7 @@ export interface LucidaOptions {
   disableGeoip?: boolean;
   /** Add `$is_server: true` to every event. */
   isServer?: boolean;
-  /** Called once per batch send with its final outcome (after retries). Never gets the body or key; throwing is swallowed. Built-in transport only. */
+  /** Called once per batch send with its final outcome (after retries). Never gets the body or key; throwing is swallowed. With a custom `transport`, return `json` (the parsed answer) next to `status` to fill `accepted`/`rejected`/`warnings`. */
   onRequest?: (info: RequestInfo) => void;
   /** Durable buffer: events are written here and sent from it, acked after a successful send. See `Outbox`. Replaces the in-memory queue. */
   outbox?: Outbox;
@@ -189,13 +189,12 @@ export class Lucida {
     this.transport = o.transport ?? nodeTransport({ fetch: this.fetchImpl, timeoutMs: this.timeoutMs });
     const flagsTimeoutMs = o.flagsTimeoutMs ?? this.timeoutMs;
     const maxRetries = o.fetchRetryCount ?? 5;
-    const base =
-      o.transport ??
-      nodeTransport({
-        fetch: this.fetchImpl,
-        timeoutMs: this.timeoutMs,
-        ...(o.onRequest ? { onAttempt: requestReporter(o.onRequest, maxRetries) } : {}),
-      });
+    const report = o.onRequest ? requestReporter(o.onRequest, maxRetries) : undefined;
+    const base = o.transport
+      ? report
+        ? reportingTransport(o.transport, report)
+        : o.transport
+      : nodeTransport({ fetch: this.fetchImpl, timeoutMs: this.timeoutMs, ...(report ? { onAttempt: report } : {}) });
     // Counts delivered events while shutting down (parsing every body is only worth it then).
     const queueTransport: Transport = {
       send: async (url, body, opts) => {

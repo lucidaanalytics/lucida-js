@@ -44,6 +44,19 @@ describe("onRequest", () => {
     await c.flush();
     expect(infos).toMatchObject([{ status: 400, attempts: 1, accepted: null }]);
   });
+
+  it("reports a custom transport's tries, with its json answer", async () => {
+    const infos: RequestInfo[] = [];
+    let n = 0;
+    const transport = {
+      send: async (_url: string, _body: string) => (++n < 2 ? { status: 503 } : { status: 200, json: { status: 1, accepted: 3, rejected: [], warnings: [] } }),
+    };
+    const { c } = mk({ transport, onRequest: (i: RequestInfo) => infos.push(i) });
+    cap(c, 3);
+    await c.flush();
+    await vi.waitFor(() => expect(infos).toHaveLength(1));
+    expect(infos[0]).toMatchObject({ status: 200, attempts: 2, events: 3, gzip: false, accepted: 3, rejected: [], warnings: [] });
+  });
 });
 
 describe("shutdown", () => {
