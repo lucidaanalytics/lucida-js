@@ -56,6 +56,27 @@ dropped or `captureImmediate` fails, `maxBatchSize` (per request, separate from 
 Personless events: `capture({ event, processPersonProfile: false })` sends `$process_person_profile: false` and a random
 UUID distinct id when none is given.
 
+## Server senders
+
+For a worker or API process that emits events in bulk.
+
+- **Defaults** are tuned for request servers: `flushAt: 20` events or `flushIntervalMs: 10000`, whichever comes first;
+  in-memory queue of `maxQueueSize: 1000` (oldest dropped, `onError` fires), 5 retries. A worker emitting hundreds of
+  events a minute should raise them: `flushAt: 500, flushIntervalMs: 2000` (and `maxQueueSize` above `flushAt`).
+- **Gateway limits**: 1000 events per `/v1/batch` request and 20 MB per body. `maxBatchSize` (default and max 1000) splits larger queues.
+- **Gzip**: bodies of 1 KB or more are gzipped automatically (`?compression=gzip`); nothing to configure.
+- **`onRequest(info)`**: called once per batch send with the final outcome, after retries (not per try):
+  `{ status, latencyMs, attempts, events, bytes, gzip, accepted, rejected, warnings }`. `latencyMs` is time on the wire
+  across attempts, `attempts` counts tries, `accepted`/`rejected`/`warnings` come from the gateway's `/v1/batch`
+  response and are `null` when absent (non-2xx). It never gets the body or the key, and a throwing hook is ignored.
+  It works with the built-in transport (not a custom `transport`).
+- **Durable `outbox`**: `outbox: { push(events), drain(max), ack?(uuids) }` (each may be sync or async) replaces the
+  in-memory queue. `capture` pushes to it, the flusher drains up to `maxBatchSize` events, sends, then calls
+  `ack(uuids)`; a failed send leaves events stored and retries later, and a restarted process drains what a crashed one
+  left. Delivery is at-least-once (the gateway dedupes by event `uuid`). Without `ack`, `drain` must remove what it returns.
+- **`shutdown({ timeoutMs })`** resolves `{ flushed, dropped }`: events delivered during shutdown, and events lost
+  (with an `outbox`, undelivered events stay stored and are not counted as dropped). Without `timeoutMs` it waits for the retries.
+
 ## One-shot capture
 
 `captureImmediate({ event, distinctId, properties?, $set?, uuid?, timestamp? }, { apiKey?, host? })` (a root export, no client

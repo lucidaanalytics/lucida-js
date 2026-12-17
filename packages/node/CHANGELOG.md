@@ -1,5 +1,15 @@
 # Changelog: @lucida-analytics/node
 
+## 0.1.9 (2026-12-17)
+
+Added:
+- `onRequest(info)`: one call per batch send with its final outcome after retries (`status`, `latencyMs`, `attempts`, `events`, `bytes`, `gzip`, `accepted`, `rejected`, `warnings`). Never carries the body or key; hook errors are swallowed.
+- `outbox: { push, drain, ack? }`: optional durable buffer. Events are written to it and sent from it, acked after a successful send, so a crash or deploy loses nothing pushed.
+- `shutdown({ timeoutMs })` now resolves `{ flushed, dropped }` (calling `shutdown()` with no argument works as before).
+
+Docs:
+- README "Server senders": flush defaults and tuning, gateway batch limits, gzip.
+
 ## 0.1.8 (2026-12-14)
 
 Added:

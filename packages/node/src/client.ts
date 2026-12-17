@@ -10,9 +10,13 @@ import type { DefinitionsResponse } from "./definitions.js";
 import { ServerFlags } from "./flags.js";
 import type { FlagDetails, FlagOptions } from "./flags.js";
 import { LruSet } from "./lru.js";
+import { OutboxFlusher } from "./outbox.js";
+import type { Outbox } from "./outbox.js";
+import { requestReporter } from "./requests.js";
+import type { RequestInfo } from "./requests.js";
 import { nodeTransport } from "./transport.js";
 
-export const LIB_VERSION = "0.1.8";
+export const LIB_VERSION = "0.1.9";
 const LIB = "lucida-node";
 const MAX_BATCH = 1000;
 
@@ -58,6 +62,10 @@ export interface LucidaOptions {
   disableGeoip?: boolean;
   /** Add `$is_server: true` to every event. */
   isServer?: boolean;
+  /** Called once per batch send with its final outcome (after retries). Never gets the body or key; throwing is swallowed. Built-in transport only. */
+  onRequest?: (info: RequestInfo) => void;
+  /** Durable buffer: events are written here and sent from it, acked after a successful send. See `Outbox`. Replaces the in-memory queue. */
+  outbox?: Outbox;
   /** Entries kept for `$feature_flag_called` dedup (default 10 000). */
   maxCacheSize?: number;
   /** Share the definitions fetch between workers (Redis, KV). See `FlagDefinitionCacheProvider`. */
@@ -135,7 +143,11 @@ const iso = (t: Date | string | number | undefined): string => new Date(t ?? Dat
 
 /** Server SDK. Name a distinctId per call, or run inside `withContext` and omit it. */
 export class Lucida {
-  private readonly queue: EventQueue;
+  private readonly queue: Pick<EventQueue, "enqueue" | "flush" | "shutdown" | "clear" | "size">;
+  private readonly durable: boolean;
+  private dropped = 0;
+  private delivered = 0;
+  private closing = false;
   private readonly poller: DefinitionsPoller | undefined;
   private readonly flags: ServerFlags;
   private readonly host: string;
@@ -176,22 +188,56 @@ export class Lucida {
     this.superProps = { ...o.defaultProperties };
     this.transport = o.transport ?? nodeTransport({ fetch: this.fetchImpl, timeoutMs: this.timeoutMs });
     const flagsTimeoutMs = o.flagsTimeoutMs ?? this.timeoutMs;
-    this.queue = new EventQueue({
-      transport: this.transport,
-      url: `${this.host}/v1/batch`,
-      apiKey: this.apiKey,
-      flushAt: o.flushAt ?? 20,
-      flushIntervalMs: o.flushIntervalMs ?? 10_000,
-      log: this.log,
-      ...(o.maxBatchSize !== undefined ? { maxBatchSize: o.maxBatchSize } : {}),
-      ...(o.maxQueueSize !== undefined ? { maxQueueSize: o.maxQueueSize } : {}),
-      ...(o.fetchRetryCount !== undefined ? { maxRetries: o.fetchRetryCount } : {}),
-      ...(o.fetchRetryDelayMs !== undefined ? { backoff: { baseMs: o.fetchRetryDelayMs } } : {}),
-      onDrop: (events, reason) => {
-        for (const e of events) this.forgetIdentity(this.identityKeys.get(e));
-        this.fail(new Error(`dropped ${events.length} events: ${reason}`), events);
+    const maxRetries = o.fetchRetryCount ?? 5;
+    const base =
+      o.transport ??
+      nodeTransport({
+        fetch: this.fetchImpl,
+        timeoutMs: this.timeoutMs,
+        ...(o.onRequest ? { onAttempt: requestReporter(o.onRequest, maxRetries) } : {}),
+      });
+    // Counts delivered events while shutting down (parsing every body is only worth it then).
+    const queueTransport: Transport = {
+      send: async (url, body, opts) => {
+        const r = await base.send(url, body, opts);
+        if (this.closing && r.status >= 200 && r.status < 300) this.delivered += (JSON.parse(body) as { batch: unknown[] }).batch.length;
+        return r;
       },
-    });
+    };
+    const onDrop = (events: WireEvent[], reason: string): void => {
+      this.dropped += events.length;
+      for (const e of events) this.forgetIdentity(this.identityKeys.get(e));
+      this.fail(new Error(`dropped ${events.length} events: ${reason}`), events);
+    };
+    const flushAt = o.flushAt ?? 20;
+    const flushIntervalMs = o.flushIntervalMs ?? 10_000;
+    this.durable = !!o.outbox;
+    this.queue = o.outbox
+      ? new OutboxFlusher({
+          outbox: o.outbox,
+          transport: queueTransport,
+          url: `${this.host}/v1/batch`,
+          apiKey: this.apiKey,
+          flushAt,
+          intervalMs: flushIntervalMs,
+          maxBatch: Math.max(1, Math.min(o.maxBatchSize ?? MAX_BATCH, MAX_BATCH)),
+          maxRetries,
+          ...(o.fetchRetryDelayMs !== undefined ? { backoff: { baseMs: o.fetchRetryDelayMs } } : {}),
+          onDrop,
+        })
+      : new EventQueue({
+          transport: queueTransport,
+          url: `${this.host}/v1/batch`,
+          apiKey: this.apiKey,
+          flushAt,
+          flushIntervalMs,
+          log: this.log,
+          ...(o.maxBatchSize !== undefined ? { maxBatchSize: o.maxBatchSize } : {}),
+          ...(o.maxQueueSize !== undefined ? { maxQueueSize: o.maxQueueSize } : {}),
+          maxRetries,
+          ...(o.fetchRetryDelayMs !== undefined ? { backoff: { baseMs: o.fetchRetryDelayMs } } : {}),
+          onDrop,
+        });
     const fixtureDefs = o.testMode ? loadFixture(o.testMode.fixture) : undefined;
     this.poller =
       this.secretKey && !this.off && !this.test
@@ -474,12 +520,29 @@ export class Lucida {
     return this.queue.flush();
   }
 
-  /** Stop polling, flush queued events, stop accepting new ones. */
-  async shutdown(): Promise<void> {
+  /**
+   * Stop polling, flush queued events, stop accepting new ones. With `timeoutMs`, gives up waiting then and counts
+   * what is still queued as dropped (with an `outbox`, leftovers stay stored, so they are not dropped).
+   */
+  async shutdown(o: { timeoutMs?: number } = {}): Promise<{ flushed: number; dropped: number }> {
     this.poller?.stop();
     await this.cfg.flagDefinitionCacheProvider?.shutdown?.();
     await this.tail;
-    await this.queue.shutdown();
+    const before = this.queue.size;
+    const dropped0 = this.dropped;
+    this.closing = true;
+    const done = this.queue.shutdown();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (o.timeoutMs === undefined) await done;
+    else {
+      await Promise.race([done, new Promise<void>((r) => (timer = setTimeout(r, o.timeoutMs)))]);
+      clearTimeout(timer);
+    }
+    this.queue.clear();
+    const lost = this.dropped - dropped0;
+    const flushed = this.delivered;
+    this.delivered = 0;
+    return { flushed, dropped: this.durable ? lost : Math.max(0, before - flushed) };
   }
 
   /**

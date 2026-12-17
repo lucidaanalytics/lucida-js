@@ -24,3 +24,5 @@ export { requestContext, cleanHeader, DISTINCT_ID_HEADER, SESSION_ID_HEADER } fr
 export type { RequestContext as RequestInfoContext, ServerRequestLike } from "@lucida-analytics/sdk-core";
 export { instrumentMcpServer, trackMcpCall, MCP_TOOL_CALL, MCP_FEEDBACK, FEEDBACK_TOOL } from "./mcp.js";
 export type { McpAnalyticsOptions, McpCallInput, McpServerLike, McpRequestExtra, McpCapture, ZodLike } from "./mcp.js";
+export type { Outbox } from "./outbox.js";
+export type { RequestInfo } from "./requests.js";
