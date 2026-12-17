@@ -1,5 +1,9 @@
 # Changelog: @lucida-analytics/node
 
+## 0.1.10 (2026-12-17)
+
+- The npm package now includes this CHANGELOG.
+
 ## 0.1.9 (2026-12-17)
 
 Added:

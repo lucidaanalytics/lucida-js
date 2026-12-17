@@ -16,7 +16,7 @@ import { requestReporter } from "./requests.js";
 import type { RequestInfo } from "./requests.js";
 import { nodeTransport } from "./transport.js";
 
-export const LIB_VERSION = "0.1.9";
+export const LIB_VERSION = "0.1.10";
 const LIB = "lucida-node";
 const MAX_BATCH = 1000;
 
