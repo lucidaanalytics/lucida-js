@@ -98,4 +98,24 @@ describe("media engagement", () => {
     expect(evs.map((e) => e.event)).toEqual(["$media_play", "$media_pause"]);
     expect(evs[0]!.properties).toMatchObject({ $media_player: "vimeo", $media_src: "https://player.vimeo.com/video/42" });
   });
+
+  it("tracks a YouTube iframe inserted after start (click-to-load) once it loads", async () => {
+    document.body.innerHTML = "";
+    const s = start({ capturePageview: false, autocapture: { media: { iframes: true } } as never });
+    live = s.client;
+    const frame = document.createElement("iframe");
+    frame.src = "https://www.youtube.com/embed/abc?enablejsapi=1&autoplay=1";
+    document.body.appendChild(frame);
+    const win = frame.contentWindow!;
+    const posted: unknown[] = [];
+    win.postMessage = ((m: unknown) => void posted.push(m)) as never;
+    frame.dispatchEvent(new Event("load"));
+    expect(posted).toEqual([JSON.stringify({ event: "listening", id: 1, channel: "widget" })]);
+    const info = { playerState: 1, currentTime: 0, duration: 60, videoData: { title: "Trailer" } };
+    window.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ event: "infoDelivery", info }), origin: "https://www.youtube.com", source: win }));
+    await s.client.flush();
+    const evs = media(s.t);
+    expect(evs.map((e) => e.event)).toEqual(["$media_play"]);
+    expect(evs[0]!.properties).toMatchObject({ $media_player: "youtube", $media_src: "https://www.youtube.com/embed/abc", $media_title: "Trailer" });
+  });
 });

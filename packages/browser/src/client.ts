@@ -7,7 +7,7 @@ import { isExtensionPage, withRewrite } from "./delivery.js";
 import { connectDevtools } from "./devtools-hook.js";
 import { withDefaults } from "./defaults.js";
 import { applyConsent } from "./consent/record.js";
-import { campaignKey, enrich, referralCode, referralOptions } from "./env.js";
+import { UTM_PARAMS, campaignKey, enrich, referralCode, referralOptions } from "./env.js";
 import { exposeGlobal } from "./global.js";
 import { noopClient } from "./noop-client.js";
 import { sendAnonymous } from "./anon-beacon.js";
@@ -19,7 +19,7 @@ import { browserTransport, noopTransport } from "./transport.js";
 import type { BrowserConfig, Client, FlagsService, Host, Module, Persistence, RemoteConfig } from "./types.js";
 
 export const LIB = "lucida-browser";
-export const LIB_VERSION = "0.1.30";
+export const LIB_VERSION = "0.1.31";
 const INTERNAL_KEY = "lc_internal";
 /** Longest wait for the geo consent default (consent.geo) before the local mode applies. */
 const GEO_WAIT_MS = 3000;
@@ -112,6 +112,11 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
     session: { ...config.session, ...(sessionBoot ? { bootstrapId: sessionBoot } : {}) },
     enrich: (event, props) => {
       const e = enrich(event, props, live.customCampaignParams, config.capturePageview === "hash");
+      if (event === "$pageview" && config.campaignParamsOn === "session") {
+        // Kept as session properties: every later event of the session (SPA routes included) carries them.
+        const keys = [...UTM_PARAMS, ...(live.customCampaignParams ?? [])].map((k) => `$${k}`).filter((k) => e.properties?.[k] !== undefined);
+        if (keys.length) core.registerForSession(Object.fromEntries(keys.map((k) => [k, e.properties?.[k]])));
+      }
       // Proxy coverage: which events came through a custom ingest host.
       if (apiHost !== DEFAULT_HOST) e.properties = { ...e.properties, $lib_custom_api_host: apiHost };
       if (eventExtras.length) {
@@ -392,6 +397,7 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
     onFlags: (cb) => host.flags?.onChange(cb) ?? (() => {}),
     onIntervention: (cb) => interventions.on(cb),
     reloadFlags: () => host.flags?.reload() ?? Promise.resolve(),
+    setFlagBucketKey: (k) => host.flags?.setBucketKey(k),
     getAllFlags: () => host.flags?.all() ?? {},
     overrideFlags: (m, o) => host.flags?.override(m, o),
     setPersonPropertiesForFlags: (p, r) => host.flags?.setPersonProperties(p, r),

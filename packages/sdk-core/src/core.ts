@@ -445,7 +445,8 @@ export class Core {
       this.gated.discardBuffered();
       for (const e of held) {
         if (e.event === "$identify" || e.event === "$create_alias") continue;
-        const anon: WireEvent = { ...e };
+        const anon: WireEvent = { ...e, properties: { ...e.properties } };
+        for (const k of ANON_STRIP) delete anon.properties[k];
         delete anon.distinct_id;
         delete anon.$set;
         delete anon.$set_once;

@@ -50,6 +50,11 @@ export interface FlagOptions {
    * cookie. With it, flags load before analytics consent too (cookieless visitors): no Lucida id is sent or stored.
    */
   bucketBy?: string;
+  /**
+   * Your visitor id is known only after start-up: hold flags (no request, no local evaluation; bootstrap and cached
+   * values still read) until `setFlagBucketKey(key)` is called, so no variant is ever decided on another key.
+   */
+  waitForBucketKey?: boolean;
   /** false: do not add the landing URL's campaign params, `$os`, `$browser` and `$device_type` to flag requests as person properties. Default true. */
   autoProperties?: boolean;
 }
@@ -172,6 +177,12 @@ export interface BrowserConfig extends StorageConfig, DeliveryConfig, InitConfig
    */
   customCampaignParams?: string[];
   /**
+   * Which events carry the UTM and `customCampaignParams` values of a landing URL. "pageview" (default): that `$pageview`
+   * only. "session": also every later event of the session (custom events, SPA routes), until the session ends or a
+   * later `$pageview` brings new values. Click ids already ride on every event as `$click_ids`.
+   */
+  campaignParamsOn?: "pageview" | "session";
+  /**
    * Referral codes, OFF by default (0.1.9; they were on in 0.1.8). On the first `$pageview` of a session the first URL param present sets
    * `$referral_code` on the event and `initial_referral_code` once on the person. `string[]` = the params; `{ params, category }` adds the
    * consent-manager category that must be granted first (Cookie Munch: `"referrals"`); `params` defaults to `["ref", "referral", "via", "aff"]`.
@@ -291,6 +302,8 @@ export interface FlagsService {
   /** Sets the context of one kind for flag evaluation (kept in memory only; sent with the next flags request). */
   setContext(kind: FlagContextKind, key: string, properties?: Props): void;
   clearContext(kind: FlagContextKind): void;
+  /** Sets or replaces the bucketing key (`flagOptions.bucketBy`) and refetches. */
+  setBucketKey(key: string): void;
   /** Push flags evaluated elsewhere (your backend). merge=false replaces the current set. */
   update(flags: Record<string, FlagValue>, payloads?: Record<string, unknown>, merge?: boolean): void;
 }
@@ -510,6 +523,8 @@ export interface Client extends ClientExtras {
   /** In-session interventions (N-ANA-2) fired for this person: opens GET /v1/interventions/stream on the first listener (after analytics consent). Returns unsubscribe. */
   onIntervention(cb: (i: Intervention) => void): () => void;
   reloadFlags(): Promise<void>;
+  /** Sets or replaces `flagOptions.bucketBy` after init (releases `waitForBucketKey`) and refetches flags. */
+  setFlagBucketKey(key: string): void;
   /** Every known flag value, without recording exposures. */
   getAllFlags(): Record<string, FlagValue>;
   /** Force flag values in this browser (QA, tests); `false` clears. persist keeps them across reloads (after consent). */

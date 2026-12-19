@@ -81,6 +81,8 @@ describe("geo consent default (N-ANA-17)", () => {
     for (const e of evs) {
       expect(e.distinct_id).toBeUndefined();
       expect((e as { $set?: unknown }).$set).toBeUndefined();
+      // Held before the rule arrived or not, nothing links two pages of a cookieless visitor.
+      for (const k of ["$session_id", "$window_id", "$pageview_id"]) expect(e.properties[k]).toBeUndefined();
     }
   });
 

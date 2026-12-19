@@ -115,6 +115,18 @@ describe("flag contexts (LC-FLG-18)", () => {
     lsSet.mockRestore();
   });
 
+  it("waitForBucketKey holds flags until setFlagBucketKey, then fetches with that key", async () => {
+    localStorage.clear();
+    const { client, f } = start({ ...base, consent: { mode: "opt_in" }, flagOptions: { waitForBucketKey: true }, _h: { "/v1/flags": { flags: { g: "B" } } } } as never);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(bodies(f)).toHaveLength(0);
+    expect(client.getFlag("g")).toBeUndefined();
+    client.setFlagBucketKey("v-7");
+    await vi.waitFor(() => expect(client.getFlag("g")).toBe("B"));
+    expect(bodies(f)).toHaveLength(1);
+    expect(bodies(f)[0]!.bucketing_key).toBe("v-7");
+  });
+
   it("evaluates context filters locally", async () => {
     const def: FlagDefinition = { key: "ent", type: "boolean", active: true, salt: "s", aggregation: { kind: "person" }, conditions: [{ rollout_pct: 100, filters: [{ type: "context", context_kind: "org", key: "plan", op: "eq", value: "enterprise" }] }] };
     const { client } = startWith([flags], { localFlags: [def] });

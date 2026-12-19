@@ -1,6 +1,6 @@
 import { uuidv7 } from "@lucida-analytics/sdk-core";
 import type { Host } from "../types.js";
-import { engagementTimer } from "./engagement.js";
+import { engagementTimer, sessionEngagement } from "./engagement.js";
 import { navFrustration } from "./nav-frustration.js";
 import { hasPageviewRules, pageviewSnapshot, snapshotWait } from "./snapshot-props.js";
 
@@ -89,6 +89,26 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
   let shownAt = Date.now();
   let scroll = scrollTracker(root);
   const engaged = engagementTimer();
+  // This tab's sessionStorage, written only with analytics consent and a persistence that stores anything.
+  const noStore = host.config.persistence === "memory" || host.config.persistence === "none" || host.config.cookieless === "always";
+  const tabStore = {
+    get: (k: string): string | null => {
+      try {
+        return sessionStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    set: (k: string, v: string): void => {
+      if (noStore || !host.core.hasConsent("analytics")) return;
+      try {
+        sessionStorage.setItem(k, v);
+      } catch {
+        /* blocked */
+      }
+    },
+  };
+  const sessionEngaged = sessionEngagement(tabStore, () => engaged.read());
   const navHint = navFrustration(host);
   let leftUrl: string | undefined;
   // `$pageview_id` names the current pageview on it and on every later event; `$prev_pageview_id` links the next one back.
@@ -97,6 +117,10 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
   // Custom events (not `$`-prefixed) carry visible and wall time since the current pageview: in-page step timing.
   host.eventExtras.push((_sid, event) =>
     pageviewId && !event.startsWith("$") ? { $engagement_time_ms: engaged.read(), $time_since_pageview_ms: Date.now() - shownAt } : {},
+  );
+  // Visible time across the session's pages, for step gaps that cross pages (custom events, $pageview, $pageleave).
+  host.eventExtras.push((sid, event) =>
+    pageviewId && (!event.startsWith("$") || event === "$pageview" || event === "$pageleave") ? { $session_engagement_time_ms: sessionEngaged.read(sid) } : {},
   );
 
   const leave = (): void => {
@@ -111,7 +135,8 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
   const view = (referrer?: string, extra: Record<string, unknown> = {}): void => {
     if (!views) return;
     const { core } = host;
-    if (!core.hasConsent("analytics") && !core.anonymousOnReject && !(core.consent.pending && core.consent.queueBeforeConsent)) {
+    const anon = (): boolean => core.anonymousOnReject || core.consent.anonymous; // declined-anonymous or a geo cookieless default
+    if (!core.hasConsent("analytics") && !anon() && !(core.consent.pending && core.consent.queueBeforeConsent)) {
       if (!pending) {
         pending = true;
         const fire = (): void => {
@@ -120,9 +145,9 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
           view();
         };
         host.whenConsented(fire);
-        // cookielessOnReject: a decline also releases the held pageview, sent anonymously.
+        // cookielessOnReject (a decline) or a geo cookieless default also releases the held pageview, sent anonymously.
         core.onChange((c) => {
-          if (c === "consent" && core.anonymousOnReject) fire();
+          if (c === "consent" && anon()) fire();
         });
       }
       return;
@@ -160,6 +185,7 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
     url = location.href;
     shownAt = Date.now();
     scroll = scrollTracker(root);
+    sessionEngaged.bank();
     engaged.reset();
     const extra = {
       $navigation_type: how,
@@ -176,6 +202,7 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
   };
 
   host.onUnload(leave);
+  host.onUnload(() => sessionEngaged.save());
   // The first pageview waits briefly for the remote snapshot rules so it carries them; a route change or unload releases it early.
   const hold = hasHeldAnalytics(host) ? snapshotWait(host, SNAPSHOT_WAIT_MS) : undefined;
   if (hold) {

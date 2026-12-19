@@ -62,6 +62,9 @@ export const flags: Module = (host: Host) => {
 
   const merged = (): Record<string, FlagValue> => ({ ...values, ...overrides });
   const opts = host.config.flagOptions ?? {};
+  // `setFlagBucketKey` replaces it after init; with `waitForBucketKey` nothing is evaluated or fetched until then.
+  let bucketKey = opts.bucketBy;
+  const held = (): boolean => !!opts.waitForBucketKey && !bucketKey;
   const fresh = new FlagFreshness(opts.cacheTtlMs);
   const flagsHost = (host.config.flagsApiHost ?? host.config.apiHost).replace(/\/+$/, "");
   const wanted = opts.keys?.length ? new Set(opts.keys) : undefined;
@@ -128,12 +131,12 @@ export const flags: Module = (host: Host) => {
   const appContexts = opts.evaluationContexts?.length ? { app_contexts: opts.evaluationContexts } : {};
   const evalLocal = (notify = true): boolean => {
     const defs = config.localFlags;
-    if (!defs?.length) return true;
+    if (!defs?.length || held()) return true;
     const ctx = config.localFlagsContext;
     const res = evaluateAll(defs, {
       runtime_events: rt.counts(), // event filters (P-H6) are decided here, on this browser's counts
       distinct_id: core.distinctId,
-      ...(opts.bucketBy ? { bucketing_key: opts.bucketBy } : {}),
+      ...(bucketKey ? { bucketing_key: bucketKey } : {}),
       ...(core.groups ? { groups: core.groups } : {}),
       ...(core.deviceId ? { device_id: core.deviceId } : {}),
       ...(hasContexts() ? { contexts } : {}),
@@ -185,10 +188,10 @@ export const flags: Module = (host: Host) => {
   /** `force=false` honours `flagOptions.cacheTtlMs`: no request while the last response for this id is fresh. */
   const reload = (force = true): Promise<void> => {
     const mine = ++seq;
-    if (!evalLocal() || opts.disableRemote) return Promise.resolve(); // local evaluation needs no network
+    if (!evalLocal() || opts.disableRemote || held()) return Promise.resolve(); // local evaluation needs no network
     if (!force && fresh.fresh(core.distinctId)) return Promise.resolve();
     // `bucketBy` is the caller's own key: it buckets flags before consent, with none of our ids sent or stored.
-    const gate = opts.bucketBy && !core.hasConsent("analytics") ? (fn: () => void) => fn() : host.whenConsented;
+    const gate = bucketKey && !core.hasConsent("analytics") ? (fn: () => void) => fn() : host.whenConsented;
     return new Promise<void>((resolve) => {
       gate(() => {
         if (mine !== seq) return resolve(); // superseded while waiting for consent
@@ -206,7 +209,7 @@ export const flags: Module = (host: Host) => {
               api_key: host.apiKey,
               ...(ok && core.distinctId ? { distinct_id: core.distinctId } : {}),
               ...(ok && core.anonDistinctId ? { anon_distinct_id: core.anonDistinctId } : {}),
-              ...(opts.bucketBy ? { bucketing_key: opts.bucketBy } : {}),
+              ...(bucketKey ? { bucketing_key: bucketKey } : {}),
               groups: core.groups ?? {},
               person_properties: personProps(),
               ...(Object.keys(groupOverride).length ? { group_properties: groupOverride } : {}),
@@ -349,6 +352,12 @@ export const flags: Module = (host: Host) => {
     setContext(kind, key, properties) {
       fresh.clear();
       contexts = { ...contexts, [kind]: { key, properties: properties ?? {} } };
+      reloadSoon();
+    },
+    setBucketKey(key) {
+      if (!key || key === bucketKey) return;
+      bucketKey = key;
+      fresh.clear();
       reloadSoon();
     },
     clearContext(kind) {

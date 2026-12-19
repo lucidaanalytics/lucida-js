@@ -2,6 +2,13 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.31 - 2026-12-19
+
+- `flagOptions.waitForBucketKey` and `setFlagBucketKey(key)`: hold flags until your visitor id is known, or replace `bucketBy` after init.
+- `campaignParamsOn: "session"`: UTM and `customCampaignParams` values of the landing ride on every later event of the session.
+- `$session_engagement_time_ms` on custom events, `$pageview` and `$pageleave`: visible time across the session's pages (`lc_session_engaged` in sessionStorage, after consent).
+- A geo `cookieless` consent default now sends `$pageview` anonymously (it was held until a decision), so `$pageview_id`-based step timing works there too.
+
 ## 0.1.30 (2026-12-19)
 
 - `customCampaignParams` also set the latest value on the person (`$gw`), next to first-touch `$initial_gw`. Click-id last-touch props no longer replace them.
