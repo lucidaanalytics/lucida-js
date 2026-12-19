@@ -1,6 +1,6 @@
 {
   "name": "@lucida-analytics/sdk-core",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/lucidaanalytics/lucida-js.git", "directory": "packages/sdk-core" },
   "homepage": "https://github.com/lucidaanalytics/lucida-js/tree/main/packages/sdk-core",
@@ -17,6 +17,7 @@
   },
   "files": ["dist"],
   "scripts": {
+    "prepublishOnly": "node -e \"if(JSON.stringify(require('./package.json')).includes('workspace:')){console.error('do not npm publish here: push the mirror (scripts/sdk-mirror/sync.sh), its CI packs with pnpm');process.exit(1)}\"",
     "build": "tsup",
     "typecheck": "tsgo --noEmit",
     "test": "vitest run"

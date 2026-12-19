@@ -33,6 +33,7 @@
     "dist"
   ],
   "scripts": {
+    "prepublishOnly": "node -e \"if(JSON.stringify(require('./package.json')).includes('workspace:')){console.error('do not npm publish here: push the mirror (scripts/sdk-mirror/sync.sh), its CI packs with pnpm');process.exit(1)}\"",
     "build": "tsup",
     "typecheck": "tsgo --noEmit",
     "test": "vitest run"

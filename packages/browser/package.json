@@ -1,6 +1,6 @@
 {
   "name": "@lucida-analytics/browser",
-  "version": "0.1.31",
+  "version": "0.1.32",
   "license": "Apache-2.0",
   "repository": { "type": "git", "url": "git+https://github.com/lucidaanalytics/lucida-js.git", "directory": "packages/browser" },
   "homepage": "https://lucidace.com/help/quickstart",
@@ -121,6 +121,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
+    "prepublishOnly": "node -e \"if(JSON.stringify(require('./package.json')).includes('workspace:')){console.error('do not npm publish here: push the mirror (scripts/sdk-mirror/sync.sh), its CI packs with pnpm');process.exit(1)}\"",
     "build": "rm -rf dist && tsup && node scripts/static-layout.mjs",
     "typecheck": "tsgo --noEmit",
     "test": "vitest run",

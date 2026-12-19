@@ -30,6 +30,11 @@ jobs:
             (cd "$dir" && pnpm pack --pack-destination "$GITHUB_WORKSPACE/dist-pack")
           done
           ls dist-pack
+          # A packed package.json must never keep a workspace: range: no npm or pnpm install resolves it.
+          for t in dist-pack/*.tgz; do
+            [ -e "$t" ] || continue
+            if tar -xzOf "$t" package/package.json | grep -q '"workspace:'; then echo "::error::workspace: range in $t"; exit 1; fi
+          done
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         if: ${{ hashFiles('dist-pack/*.tgz') != '' }}
         with:

@@ -2,6 +2,10 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.32 - 2026-12-19
+
+- Installable again: 0.1.30 and 0.1.31 were published with a `workspace:*` dependency on `@lucida-analytics/sdk-core` that no npm or pnpm install resolves (both deprecated). Depends on sdk-core 0.1.6. Same features as 0.1.31.
+
 ## 0.1.31 - 2026-12-19
 
 - `flagOptions.waitForBucketKey` and `setFlagBucketKey(key)`: hold flags until your visitor id is known, or replace `bucketBy` after init.
