@@ -19,7 +19,7 @@ import { browserTransport, noopTransport } from "./transport.js";
 import type { BrowserConfig, Client, FlagsService, Host, Module, Persistence, RemoteConfig } from "./types.js";
 
 export const LIB = "lucida-browser";
-export const LIB_VERSION = "0.1.29";
+export const LIB_VERSION = "0.1.30";
 const INTERNAL_KEY = "lc_internal";
 /** Longest wait for the geo consent default (consent.geo) before the local mode applies. */
 const GEO_WAIT_MS = 3000;
@@ -116,7 +116,7 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
       if (apiHost !== DEFAULT_HOST) e.properties = { ...e.properties, $lib_custom_api_host: apiHost };
       if (eventExtras.length) {
         const sid = core.sessionId;
-        for (const x of eventExtras) e.properties = { ...e.properties, ...x(sid) };
+        for (const x of eventExtras) e.properties = { ...e.properties, ...x(sid, event) };
       }
       if (event === "$pageview") {
         const sid = core.sessionId;
@@ -140,7 +140,7 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
         if (event === "$pageview") {
           // first-touch ($initial_*, set once) and last-touch ($last_*) person properties
           e.$set_once = { ...Object.fromEntries(ks.map((k) => [`$initial_${k}`, ids[k]])), ...e.$set_once };
-          e.$set = Object.fromEntries(ks.map((k) => [`$last_${k}`, ids[k]]));
+          e.$set = { ...e.$set, ...Object.fromEntries(ks.map((k) => [`$last_${k}`, ids[k]])) };
         }
       }
       if (live.sendFeatureFlags !== false && event !== "$snapshot" && flagsSvc) {

@@ -102,6 +102,19 @@ describe("flag contexts (LC-FLG-18)", () => {
     lsSet.mockRestore();
   });
 
+  it("bucketBy loads flags before consent with only the caller's key, storing nothing", async () => {
+    localStorage.clear(); // the opt-in test above stored a consent decision
+    const lsSet = vi.spyOn(Storage.prototype, "setItem");
+    const { client, f } = start({ ...base, persistence: "localStorage", consent: { mode: "opt_in" }, flagOptions: { bucketBy: "v-42" }, _h: { "/v1/flags": { flags: { g: "B" } } } } as never);
+    await vi.waitFor(() => expect(client.getFlag("g")).toBe("B"));
+    const b = bodies(f)[0]!;
+    expect(b.bucketing_key).toBe("v-42");
+    expect(b).not.toHaveProperty("distinct_id");
+    expect(b).not.toHaveProperty("device_id");
+    expect(lsSet).not.toHaveBeenCalled();
+    lsSet.mockRestore();
+  });
+
   it("evaluates context filters locally", async () => {
     const def: FlagDefinition = { key: "ent", type: "boolean", active: true, salt: "s", aggregation: { kind: "person" }, conditions: [{ rollout_pct: 100, filters: [{ type: "context", context_kind: "org", key: "plan", op: "eq", value: "enterprise" }] }] };
     const { client } = startWith([flags], { localFlags: [def] });

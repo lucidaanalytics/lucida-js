@@ -1,80 +1,62 @@
 import type { AutocaptureConfig, Host } from "../types.js";
+import { startIframeMedia } from "./media-iframes.js";
+import { type MediaSignal, mediaTracker, stripQuery } from "./media-track.js";
 
-const MILESTONES = [25, 50, 75] as const;
 const TITLE = "data-lc-media-title";
-
-interface PlayState {
-  src: string;
-  played: boolean;
-  reached: Set<number>;
-  done: boolean;
-}
 
 /** Media URL without query or fragment (signed URLs and tokens stay out of analytics). */
 export function mediaSrc(el: HTMLMediaElement): string {
   const raw = el.currentSrc || el.src;
   if (!raw || raw.startsWith("blob:") || raw.startsWith("data:")) return "";
-  try {
-    const u = new URL(raw, location.href);
-    return `${u.origin}${u.pathname}`;
-  } catch {
-    return "";
-  }
+  return stripQuery(raw);
 }
 
 const title = (el: HTMLMediaElement): string =>
   (el.getAttribute(TITLE) ?? el.getAttribute("title") ?? el.getAttribute("aria-label") ?? "").trim().slice(0, 200);
 
+const SIGNALS: Record<string, MediaSignal> = { play: "play", pause: "pause", seeked: "seek", timeupdate: "time", ended: "ended" };
+
 /**
- * Video and audio engagement: `$media_play` on the first play of a playthrough, `$media_progress` once at
- * 25, 50 and 75 percent, `$media_complete` when it ends; a new source or a replay after the end starts a new
- * playthrough. Only the element's source URL (no query), duration, kind and an optional
- * `data-lc-media-title` / `title` / `aria-label` are read. `autocapture.media: false` turns it off.
- * Media in cross-origin iframes (embedded players) is not visible to the page and is not tracked.
+ * Video and audio engagement (see `mediaTracker` for the events). Only the element's source URL (no query), duration,
+ * position, muted flag, kind and an optional `data-lc-media-title` / `title` / `aria-label` are read.
+ * `autocapture.media: false` turns it off; `{ iframes: true }` adds YouTube and Vimeo embeds (`startIframeMedia`).
+ * `$pageleave` carries `$media_watched_s`, the seconds played on the page (seeks excluded), when any were.
  */
 export function startMediaCapture(host: Host, cfg: AutocaptureConfig, enabled: () => boolean): () => void {
   if (cfg.media === false) return () => {};
-  const state = new WeakMap<HTMLMediaElement, PlayState>();
-  const props = (el: HTMLMediaElement): Record<string, unknown> => {
-    const p: Record<string, unknown> = { $media_type: el instanceof HTMLVideoElement ? "video" : "audio", $media_src: mediaSrc(el) };
-    const t = title(el);
-    if (t) p.$media_title = t;
-    if (Number.isFinite(el.duration)) p.$media_duration = Math.round(el.duration);
-    return p;
-  };
-  const of = (el: HTMLMediaElement): PlayState | null => {
-    const src = mediaSrc(el);
-    if (!src) return null;
-    let s = state.get(el);
-    if (!s || s.src !== src) state.set(el, (s = { src, played: false, reached: new Set(), done: false }));
-    return s;
-  };
+  const track = mediaTracker((e, p) => host.client.capture(e, p));
+  host.eventExtras.push((_sid, event) => {
+    if (event !== "$pageleave") return {};
+    const w = track.takeWatched();
+    return w > 0 ? { $media_watched_s: w } : {};
+  });
   const on = (ev: Event): void => {
     const el = ev.target;
-    if (!(el instanceof HTMLMediaElement) || !enabled()) return;
-    const s = of(el);
-    if (!s) return;
-    if (ev.type === "play") {
-      if (s.done) Object.assign(s, { played: false, reached: new Set(), done: false });
-      if (s.played) return;
-      s.played = true;
-      host.client.capture("$media_play", props(el));
-    } else if (ev.type === "timeupdate") {
-      if (!s.played || s.done || !Number.isFinite(el.duration) || el.duration <= 0) return;
-      const pct = (el.currentTime / el.duration) * 100;
-      for (const m of MILESTONES) {
-        if (pct >= m && !s.reached.has(m)) {
-          s.reached.add(m);
-          host.client.capture("$media_progress", { ...props(el), $media_progress: m });
-        }
-      }
-    } else if (ev.type === "ended" && s.played && !s.done) {
-      s.done = true;
-      host.client.capture("$media_complete", props(el));
-    }
+    const sig = SIGNALS[ev.type];
+    if (!(el instanceof HTMLMediaElement) || !sig || !enabled()) return;
+    // Browsers fire `pause` right before `ended`: that is not a pause.
+    if (sig === "pause" && el.ended) return;
+    const t = title(el);
+    track.signal(
+      el,
+      {
+        type: el instanceof HTMLVideoElement ? "video" : "audio",
+        player: "html5",
+        src: mediaSrc(el),
+        ...(t ? { title: t } : {}),
+        duration: el.duration,
+        current: el.currentTime,
+        muted: el.muted,
+      },
+      sig,
+    );
   };
   // Media events do not bubble; a capturing listener on the document sees every element.
-  const types = ["play", "timeupdate", "ended"];
+  const types = Object.keys(SIGNALS);
   types.forEach((t) => document.addEventListener(t, on, true));
-  return () => types.forEach((t) => document.removeEventListener(t, on, true));
+  const iframes = typeof cfg.media === "object" && cfg.media.iframes ? startIframeMedia(track, enabled) : () => {};
+  return () => {
+    types.forEach((t) => document.removeEventListener(t, on, true));
+    iframes();
+  };
 }

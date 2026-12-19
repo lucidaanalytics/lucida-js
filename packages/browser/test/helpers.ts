@@ -5,6 +5,7 @@ export interface Sent {
   event: string;
   distinct_id: string;
   properties: Record<string, unknown>;
+  $set?: Record<string, unknown>;
   $set_once?: Record<string, unknown>;
 }
 

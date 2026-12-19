@@ -45,6 +45,11 @@ export interface FlagOptions {
    * this many ms. `reloadFlags()`, identify/reset/group and property or context changes always fetch. Default off.
    */
   cacheTtlMs?: number;
+  /**
+   * Your own first-party visitor id, sent as the flags' bucketing key so a variant is stable across days without our
+   * cookie. With it, flags load before analytics consent too (cookieless visitors): no Lucida id is sent or stored.
+   */
+  bucketBy?: string;
   /** false: do not add the landing URL's campaign params, `$os`, `$browser` and `$device_type` to flag requests as person properties. Default true. */
   autoProperties?: boolean;
 }
@@ -161,7 +166,10 @@ export interface BrowserConfig extends StorageConfig, DeliveryConfig, InitConfig
   requestHeaders?: Record<string, string>;
   /** Called when an ingest request fails (status 0) or returns an error status. */
   onRequestError?: (e: { url: string; status: number }) => void;
-  /** Extra query parameters treated as campaign params (stored as `$<name>` on `$pageview`). */
+  /**
+   * Extra query parameters treated as campaign params. On a `$pageview` whose URL has `?gw=x`: event property `$gw`,
+   * person `$initial_gw` (set once, first touch) and person `$gw` (latest value).
+   */
   customCampaignParams?: string[];
   /**
    * Referral codes, OFF by default (0.1.9; they were on in 0.1.8). On the first `$pageview` of a session the first URL param present sets
@@ -391,8 +399,8 @@ export interface Host {
   whenConsented(fn: () => void): void;
   /** Observe every captured event (after the consent gate). */
   onCapture(fn: (e: WireEvent) => void): void;
-  /** Extra props for every event, contributed by modules (replay diagnostics). Read at event time with the event's session id. */
-  eventExtras: Array<(sessionId: string) => Props>;
+  /** Extra props for every event, contributed by modules (replay diagnostics). Read at event time with the event's session id and name. */
+  eventExtras: Array<(sessionId: string, event: string) => Props>;
   /** Extra props for click events, contributed by modules (heatmaps). Read at event time. */
   clickExtras: Array<(ev: MouseEvent, el: Element) => Props>;
   /** Person properties modules add to flag requests and local evaluation (early-access enrolment). */

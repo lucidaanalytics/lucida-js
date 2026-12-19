@@ -2,6 +2,13 @@
 
 Built from the git history of `sdks/browser` and its version bumps. Dates are the bump commit dates.
 
+## 0.1.30 (2026-12-19)
+
+- `customCampaignParams` also set the latest value on the person (`$gw`), next to first-touch `$initial_gw`. Click-id last-touch props no longer replace them.
+- Custom events (names without `$`) carry `$engagement_time_ms` (visible time) and `$time_since_pageview_ms` since the current pageview, for in-page steps.
+- Media autocapture: `$media_pause`, `$media_seek`, a 95% mark, `$media_current_time_s`, `$media_percent`, `$media_muted`, `$media_player`, and `$media_watched_s` on `$pageleave`. YouTube (`enablejsapi=1`) and Vimeo iframes, opt-in with `autocapture: { media: { iframes: true } }`.
+- `flagOptions.bucketBy`: bucket flags on your own visitor key. Flags then load before analytics consent too, sending no Lucida id and storing nothing until consent.
+
 ## 0.1.29 (2026-12-17)
 
 - Script loader: Cookie Munch auto-follow. `<script src=".../lucida.js" data-consent="cookiemunch" data-category="statistics">` or the init option `cookieMunch: true | { category }` forces `opt_in`, sends and stores nothing until Cookie Munch has answered with the category granted (no answer = not granted, and an earlier stored decision is ignored until it does), then `optIn`; a revoke is `optOut` (replay stopped, buffer discarded).

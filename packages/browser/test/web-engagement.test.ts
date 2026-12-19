@@ -42,6 +42,19 @@ describe("engagement time (LC-WEB-15)", () => {
     const leave = t.events().find((e) => e.event === "$pageleave");
     expect(typeof leave?.properties.$engagement_time_ms).toBe("number");
   });
+
+  it("custom events carry in-page step timing, $-events do not", async () => {
+    const { client, t } = start({ autocapture: false });
+    live = client;
+    await client.flush(); // timing starts at the first $pageview, sent on this flush
+    client.capture("agree_clicked");
+    client.capture("$autocapture");
+    await client.flush();
+    const step = t.events().find((e) => e.event === "agree_clicked");
+    expect(typeof step?.properties.$engagement_time_ms).toBe("number");
+    expect(typeof step?.properties.$time_since_pageview_ms).toBe("number");
+    expect(t.events().find((e) => e.event === "$autocapture")?.properties).not.toHaveProperty("$time_since_pageview_ms");
+  });
 });
 
 describe("content blocks (LC-WEB-27)", () => {

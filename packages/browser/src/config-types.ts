@@ -101,8 +101,11 @@ export interface AutocaptureConfig {
   articles?: boolean;
   /** CSS selector of the article region; wins over remote config `article_selector` and the `data-lc-region` attribute. */
   articleSelector?: string;
-  /** `$media_play` / `$media_progress` (25, 50, 75%) / `$media_complete` for `<video>` and `<audio>` (default true). */
-  media?: boolean;
+  /**
+   * `$media_play` / `$media_pause` / `$media_seek` / `$media_progress` (25, 50, 75, 95%) / `$media_complete` for `<video>` and `<audio>`
+   * (default true), plus `$media_watched_s` on `$pageleave`. `{ iframes: true }` adds YouTube (`enablejsapi=1`) and Vimeo embeds.
+   */
+  media?: boolean | { iframes?: boolean };
   /** Only capture events whose target is inside one of these tags (e.g. ["a", "button"]). */
   elementAllowlist?: string[];
   /** Attribute names kept out of `$elements` (exact, or a trailing `*` prefix such as `data-*`; "href", "id" and "class" work too). */

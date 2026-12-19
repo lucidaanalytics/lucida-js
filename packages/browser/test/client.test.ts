@@ -78,6 +78,9 @@ describe("campaign attribution", () => {
     const e = t.events().find((x) => x.event === "$pageview")!;
     expect(e.properties).toMatchObject({ $gad_source: "1", $igshid: "I1", $mc_cid: "M1", $ref: "partner" });
     expect(e.properties).not.toHaveProperty("$other");
+    expect(e.$set_once).toMatchObject({ $initial_ref: "partner" });
+    expect(e.$set).toMatchObject({ $ref: "partner" });
+    expect(e.$set).not.toHaveProperty("$gad_source");
     expect(e.$set_once).toMatchObject({ $initial_ref: "partner", $initial_gad_source: "1" });
     await client.shutdown();
   });

@@ -39,11 +39,13 @@ describe("media engagement", () => {
     const evs = media(t);
     expect(evs.map((e) => [e.event, e.properties.$media_progress])).toEqual([
       ["$media_play", undefined],
+      ["$media_pause", undefined],
       ["$media_progress", 25],
       ["$media_progress", 50],
       ["$media_progress", 75],
       ["$media_complete", undefined],
     ]);
+    expect(evs[3]!.properties).toMatchObject({ $media_player: "html5", $media_current_time_s: 55, $media_percent: 55, $media_muted: false });
     expect(evs[0]!.properties).toMatchObject({ $media_type: "video", $media_src: "https://cdn.example.com/intro.mp4", $media_title: "Intro", $media_duration: 100 });
     expect(JSON.stringify(evs)).not.toContain("secret");
   });
@@ -62,5 +64,38 @@ describe("media engagement", () => {
     off.fire("play");
     await off.client.flush();
     expect(media(off.t)).toEqual([]);
+  });
+
+  it("sends seeks and the 95% mark, and counts watched seconds (seeks excluded) on $pageleave", async () => {
+    const { client, t, at, fire } = video(`<video src="/a.mp4"></video>`);
+    fire("play");
+    for (let s = 1; s <= 10; s++) at(s);
+    at(90);
+    fire("seeked");
+    at(91);
+    at(96);
+    client.capture("$pageleave");
+    await client.flush();
+    const evs = t.events();
+    expect(evs.filter((e) => e.event === "$media_seek")).toHaveLength(1);
+    expect(evs.some((e) => e.event === "$media_progress" && e.properties.$media_progress === 95)).toBe(true);
+    expect(evs.find((e) => e.event === "$pageleave")!.properties.$media_watched_s).toBe(11);
+  });
+
+  it("tracks a Vimeo embed when iframes are on, only from the player's origin", async () => {
+    document.body.innerHTML = `<iframe src="https://player.vimeo.com/video/42?h=secret"></iframe>`;
+    const s = start({ capturePageview: false, autocapture: { media: { iframes: true } } as never });
+    live = s.client;
+    const win = (document.querySelector("iframe") as HTMLIFrameElement).contentWindow!;
+    const send = (data: unknown, origin = "https://player.vimeo.com") =>
+      window.dispatchEvent(new MessageEvent("message", { data, origin, source: win }));
+    send({ event: "play", data: { seconds: 0, duration: 100 } }, "https://evil.example");
+    send(JSON.stringify({ event: "play", data: { seconds: 0, duration: 100 } }));
+    send({ event: "timeupdate", data: { seconds: 1, duration: 100 } });
+    send({ event: "pause", data: { seconds: 1, duration: 100 } });
+    await s.client.flush();
+    const evs = media(s.t);
+    expect(evs.map((e) => e.event)).toEqual(["$media_play", "$media_pause"]);
+    expect(evs[0]!.properties).toMatchObject({ $media_player: "vimeo", $media_src: "https://player.vimeo.com/video/42" });
   });
 });

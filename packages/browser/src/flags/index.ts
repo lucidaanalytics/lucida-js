@@ -133,6 +133,7 @@ export const flags: Module = (host: Host) => {
     const res = evaluateAll(defs, {
       runtime_events: rt.counts(), // event filters (P-H6) are decided here, on this browser's counts
       distinct_id: core.distinctId,
+      ...(opts.bucketBy ? { bucketing_key: opts.bucketBy } : {}),
       ...(core.groups ? { groups: core.groups } : {}),
       ...(core.deviceId ? { device_id: core.deviceId } : {}),
       ...(hasContexts() ? { contexts } : {}),
@@ -186,10 +187,13 @@ export const flags: Module = (host: Host) => {
     const mine = ++seq;
     if (!evalLocal() || opts.disableRemote) return Promise.resolve(); // local evaluation needs no network
     if (!force && fresh.fresh(core.distinctId)) return Promise.resolve();
+    // `bucketBy` is the caller's own key: it buckets flags before consent, with none of our ids sent or stored.
+    const gate = opts.bucketBy && !core.hasConsent("analytics") ? (fn: () => void) => fn() : host.whenConsented;
     return new Promise<void>((resolve) => {
-      host.whenConsented(() => {
+      gate(() => {
         if (mine !== seq) return resolve(); // superseded while waiting for consent
-        preview.persist();
+        const ok = core.hasConsent("analytics");
+        if (ok) preview.persist();
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 10_000);
         host
@@ -200,13 +204,14 @@ export const flags: Module = (host: Host) => {
             signal: ctl.signal,
             body: JSON.stringify({
               api_key: host.apiKey,
-              ...(core.distinctId ? { distinct_id: core.distinctId } : {}),
-              ...(core.anonDistinctId ? { anon_distinct_id: core.anonDistinctId } : {}),
+              ...(ok && core.distinctId ? { distinct_id: core.distinctId } : {}),
+              ...(ok && core.anonDistinctId ? { anon_distinct_id: core.anonDistinctId } : {}),
+              ...(opts.bucketBy ? { bucketing_key: opts.bucketBy } : {}),
               groups: core.groups ?? {},
               person_properties: personProps(),
               ...(Object.keys(groupOverride).length ? { group_properties: groupOverride } : {}),
               device_properties: flagDeviceProps(),
-              ...(core.deviceId ? { device_id: core.deviceId } : {}),
+              ...(ok && core.deviceId ? { device_id: core.deviceId } : {}),
               ...(hasContexts() ? { contexts } : {}),
               ...appContexts,
               ...(previewing ? { preview: preview.forced } : {}),

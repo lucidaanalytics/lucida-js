@@ -94,6 +94,10 @@ export function startPageviews(host: Host, mode: "history" | "hash" | boolean | 
   // `$pageview_id` names the current pageview on it and on every later event; `$prev_pageview_id` links the next one back.
   let pageviewId: string | undefined;
   host.eventExtras.push(() => (pageviewId ? { $pageview_id: pageviewId } : {}));
+  // Custom events (not `$`-prefixed) carry visible and wall time since the current pageview: in-page step timing.
+  host.eventExtras.push((_sid, event) =>
+    pageviewId && !event.startsWith("$") ? { $engagement_time_ms: engaged.read(), $time_since_pageview_ms: Date.now() - shownAt } : {},
+  );
 
   const leave = (): void => {
     if (!leaves || leftUrl === url) return;

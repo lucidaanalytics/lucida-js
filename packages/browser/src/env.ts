@@ -88,5 +88,8 @@ export function enrich(event: string, props: Record<string, unknown>, customPara
     $initial_current_url: url,
   };
   for (const [k, v] of Object.entries(campaign)) $set_once[`$initial_${k.slice(1)}`] = v;
-  return { properties, $set_once };
+  // Custom params also keep the latest value on the person (`$gw`), next to the first-touch `$initial_gw`.
+  const $set: Record<string, unknown> = {};
+  for (const k of customParams) if (campaign[`$${k}`]) $set[`$${k}`] = campaign[`$${k}`];
+  return Object.keys($set).length ? { properties, $set_once, $set } : { properties, $set_once };
 }
