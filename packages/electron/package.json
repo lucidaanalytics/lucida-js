@@ -1,6 +1,6 @@
 {
   "name": "@lucida-analytics/electron",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "Apache-2.0",
   "description": "Lucida analytics and feature flags for Electron apps: one main-process client, a sandbox-safe preload bridge, a renderer client with optional DOM autocapture, utility processes and app lifecycle events.",
   "keywords": ["electron", "desktop", "analytics", "feature-flags", "lucida"],

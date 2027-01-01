@@ -10,7 +10,7 @@ import type { Op, Reply } from "./protocol.js";
 import { fileStorage } from "./storage.js";
 
 export const LIB = "lucida-electron";
-export const LIB_VERSION = "0.1.0";
+export const LIB_VERSION = "0.1.1";
 const DEFAULT_HOST = "https://capture.lucidace.com";
 const VERSION_KEY = "lc_app_version";
 
