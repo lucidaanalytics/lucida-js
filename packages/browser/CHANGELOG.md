@@ -4,6 +4,7 @@ Built from the git history of `sdks/browser` and its version bumps. Dates are th
 
 ## 0.1.33 - 2027-01-01
 
+- Fixed (sdk-core 0.1.7): a full queue now drops its oldest events as documented; without an `onDrop` listener it grew without limit.
 - Webview handshake: a native shell that sets `window.__LUCIDA_NATIVE__` ([Tauri](https://lucidace.com/help/install-tauri)) shares its distinct id and session with the page. When the shell signs out, the previous user's super properties, groups and flags are cleared. Depends on sdk-core 0.1.7.
 
 ## 0.1.32 - 2026-12-19

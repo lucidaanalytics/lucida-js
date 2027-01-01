@@ -110,6 +110,12 @@ describe("EventQueue", () => {
     expect(dropped.map((e) => e.event)).toEqual(["e0", "e1"]);
   });
 
+  it("drops oldest when over max size without an onDrop listener", () => {
+    const q = mk(new FakeTransport(), { maxQueueSize: 3, flushAt: 100 });
+    for (let i = 0; i < 5; i++) q.enqueue(ev(i));
+    expect(q.size).toBe(3);
+  });
+
   it("beacon flush is one-shot and flagged", async () => {
     const t = new FakeTransport();
     t.statuses = [500];

@@ -348,7 +348,7 @@ describe("autocapture", () => {
     expect(chain[1]).toMatchObject({ isInput: true });
     expect(chain[2]).toMatchObject({ noCapture: true });
     const calls: unknown[] = [];
-    const ac = { config: { enabled: true }, tap: (...a: unknown[]) => calls.push(a), change: () => {} };
+    const ac = { config: { enabled: true }, tap: (...a: unknown[]) => calls.push(a), change: () => {}, press: () => {}, focus: () => {} };
     touchHandler(ac)({ nativeEvent: { pageX: 5, pageY: 6 }, _targetInst: pressable });
     expect(calls).toHaveLength(1);
     const off = { ...ac, config: { enabled: false } };

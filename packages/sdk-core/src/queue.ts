@@ -49,7 +49,9 @@ export class EventQueue {
     if (this.closed) return;
     this.items.push(e);
     if (this.items.length > this.maxSize) {
-      this.o.onDrop?.(this.items.splice(0, this.items.length - this.maxSize), "queue_full");
+      // splice outside the optional call: `onDrop?.(x)` skips evaluating `x` when no `onDrop` is set
+      const dropped = this.items.splice(0, this.items.length - this.maxSize);
+      this.o.onDrop?.(dropped, "queue_full");
     }
     if (this.items.length >= this.flushAt) void this.flush();
     else this.arm(this.intervalMs);

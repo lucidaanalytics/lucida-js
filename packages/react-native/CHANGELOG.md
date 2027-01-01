@@ -8,6 +8,7 @@
 
 ## 0.2.6
 
+- Fixed (sdk-core 0.1.7): `maxQueueSize` (and the Apple TV 100-event cap) is enforced; the queue never dropped before.
 - Apple TV and Android TV with `react-native-tvos` (the peer range accepts `0.88.2-0`). New `tv` option (pass `Platform.isTV`): on Apple TV the queue is capped at 100 events and replay is off; the iOS pod installs on tvOS targets without native code.
 - TV autocapture: `tvHandlers(client.autocapture, element, handlers)` captures select and resting focus.
 - `consent.respectDnt` / `consent.dnt`: start denied when the OS says to limit tracking.
