@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { Dimensions, Linking, Modal, Pressable, Text, View, useColorScheme } from "react-native";
+import { Dimensions, Linking, Modal, Platform, Pressable, Text, View, useColorScheme } from "react-native";
 import { measureAnchor } from "./guide-anchor.js";
 import { bubbleOrigin, guideTokens, type GuideTokens, type Rect } from "./guide-theme.js";
 import type { GuideButton, GuideView } from "./guides.js";
@@ -49,11 +49,26 @@ function Body({ v, t, title }: { v: GuideView; t: GuideTokens; title: string | n
   );
 }
 
+/** TV has no touch highlight, so the focused control needs a visible border. */
+function focusRing(focused: boolean | undefined, t: GuideTokens) {
+  return Platform.isTV ? { borderWidth: 2, borderRadius: 6, borderColor: focused ? (t.accent ?? "#111") : "transparent" } : null;
+}
+
 function Buttons({ v, t, act }: { v: GuideView; t: GuideTokens; act: (b: GuideButton | null) => void }) {
+  const primary = v.buttons.find((b) => b.action !== "back" && b.action !== "dismiss") ?? v.buttons[0];
   return (
     <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 16 }}>
       {v.buttons.map((b, i) => (
-        <Pressable key={i} accessibilityRole="button" accessibilityLabel={b.label} onPress={() => act(b)} style={{ padding: 8, marginLeft: 8 }}>
+        <Pressable
+          key={i}
+          accessibilityRole="button"
+          accessibilityLabel={b.label}
+          onPress={() => act(b)}
+          focusable
+          // TV: a remote only reaches an overlay that takes focus; "Next" / "Done" gets it.
+          hasTVPreferredFocus={!!Platform.isTV && b === primary}
+          style={({ focused }: { focused?: boolean }) => [{ padding: 8, marginLeft: 8 }, focusRing(focused, t)]}
+        >
           <Text style={{ color: t.accent }}>{b.label}</Text>
         </Pressable>
       ))}
@@ -115,6 +130,7 @@ function AnchoredStep({ v, t, act, missing }: { v: GuideView; t: GuideTokens; ac
           accessibilityRole="button"
           accessibilityLabel={step?.title ?? v.guide.name}
           onPress={() => setOpen(true)}
+          focusable
           style={{ position: "absolute", left: rect.x + rect.width - 8, top: rect.y - 8, width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: "#fff", backgroundColor: t.accent ?? "#e5484d" }}
         />
       ) : null}

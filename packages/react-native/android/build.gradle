@@ -18,6 +18,7 @@ android {
   defaultConfig {
     minSdkVersion safeExtGet("minSdkVersion", 23)
     targetSdkVersion safeExtGet("targetSdkVersion", 34)
+    consumerProguardFiles "consumer-rules.pro"
   }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
@@ -36,4 +37,6 @@ dependencies {
   // Install attribution (Apache-2.0); the module degrades to null when it is missing.
   // The vendored SDK declares it compileOnly; the RN module calls it too, so ship it (null result when the service is unavailable).
   implementation "com.android.installreferrer:installreferrer:2.2"
+  // Wear OS relay. Google's SDK licence, so not bundled: the app adds it (same version or newer).
+  compileOnly "com.google.android.gms:play-services-wearable:18.2.0"
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { LucidaProvider, bubbleOrigin, screenExcluded, createClient, guideAnchor, guideTokens } from "../src/index.js";
 import { LucidaGuides, measureAnchor, registerAnchor } from "../src/ui.js";
+import { Platform } from "./support/react-native.js";
 import type { MobileGuide } from "../src/index.js";
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -113,6 +114,24 @@ describe("anchored guides on react-native", () => {
     expect(screenExcluded("a.b", ["a?b"])).toBe(false);
     expect(screenExcluded("Checkout", ["", "*out"])).toBe(true);
     await act(async () => root.unmount());
+  });
+
+  it("TV: an anchored step gives its primary button the preferred focus", async () => {
+    const focused = (el: HTMLElement) => [...el.querySelectorAll("button[data-preferred-focus]")].map((b) => b.textContent);
+    const off = registerAnchor("tile", { measureInWindow: (cb) => cb(50, 100, 100, 40) });
+    const steps = [{ id: "1", native_id: "tile" }, { id: "2", native_id: "tile" }];
+    for (const isTV of [false, true]) {
+      Platform.isTV = isTV;
+      const { client } = await setup([{ id: "t", name: "T", kind: "tour", conditions: {}, steps }]);
+      const { el, root } = await mount(client);
+      await client.guides.reload();
+      await act(async () => client.guides.show("Home"));
+      await wait(50);
+      expect(focused(el)).toEqual(isTV ? ["Next"] : []);
+      await act(async () => root.unmount());
+    }
+    delete Platform.isTV;
+    off();
   });
 
   it("theme tokens, anchor spec and placement", () => {

@@ -37,13 +37,16 @@ public final class LucidaClient: @unchecked Sendable {
             if c == .reset || (c == .consent && !(self.core.consent.analytics && self.core.consent.replay)) { self.replay?.clearSpool() }
         }
         trackInstallOrUpdate()
-        capture("$app_opened")
+        capture("$app_opened", ["from_background": .bool(false)])
+        var backgrounded = false  // didBecomeActive also fires at launch and after an interruption
         config.lifecycle?.start(
             onForeground: { [weak self] in
-                self?.capture("$app_opened")
+                self?.capture("$app_opened", ["from_background": .bool(backgrounded)])
+                backgrounded = false
                 self?.attachAutocapture()
             },
             onBackground: { [weak self] in
+                backgrounded = true
                 self?.capture("$app_backgrounded")
                 Task { await self?.flush() }
             })
@@ -146,6 +149,15 @@ public final class LucidaClient: @unchecked Sendable {
         p["$screen_name"] = .string(name)
         capture("$screen", p)
     }
+
+    /// An event captured elsewhere (the watch): keeps its uuid, time, id and session. Dropped without analytics consent.
+    func relay(_ event: WireEvent) {
+        guard !config.disabled else { return }
+        withLock { core.relay(event) }
+    }
+
+    /// Called after consent, `identify`, `reset` and `group` changes.
+    func onStateChange(_ f: @escaping () -> Void) { withLock { core.onChange.append { _ in f() } } }
 
     // MARK: Identity
 

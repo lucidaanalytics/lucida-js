@@ -81,6 +81,15 @@ export class Identity {
     return wasAnon && prev ? { event: "$identify", anonDistinctId: prev } : { event: "$identify" };
   }
 
+  /** Take a native shell's id without an `$identify` (the shell already sent it). True when the id changed. */
+  adopt(id: string, identified: boolean): boolean {
+    if (id === this.s.distinct_id && identified === this.s.identified) return false;
+    const changed = id !== this.s.distinct_id;
+    this.s = { distinct_id: id, anon_id: identified ? this.s.anon_id : id, identified };
+    this.save();
+    return changed;
+  }
+
   /** Props for a $create_alias event: alias is linked to the current distinct_id. */
   aliasProps(alias: string, original?: string): Props {
     return { alias, distinct_id: original ?? this.s.distinct_id };

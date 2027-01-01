@@ -35,6 +35,17 @@ describe("expoConfig", () => {
     expect(warn).toHaveBeenCalledOnce();
   });
 
+  it("on TV: sets tv; Apple TV warns that replay is unavailable, Android TV keeps it", () => {
+    const warn = vi.fn();
+    const apple = expoConfig(base({ platform: { OS: "ios", Version: "18.0", isTV: true }, warn }), { replay: { enabled: true } });
+    expect(apple.tv).toBe(true);
+    expect(apple.replay).toBeUndefined();
+    expect(warn).toHaveBeenCalledOnce();
+    const android = expoConfig(base({ platform: { OS: "android", Version: 34, isTV: true } }), { replay: { enabled: true } });
+    expect(android.replay).toBeDefined();
+    expect(expoConfig(base()).tv).toBeUndefined();
+  });
+
   it("options win over the defaults", () => {
     const own = { ...storage };
     expect(expoConfig(base(), { asyncStorage: own, appVersion: "9" })).toMatchObject({ asyncStorage: own, appVersion: "9" });

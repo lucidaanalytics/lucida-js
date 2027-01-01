@@ -117,6 +117,13 @@ export class SessionManager {
     return this.read()?.start;
   }
 
+  /** Continue a native shell's session: the stored one is replaced when its id differs. */
+  adopt(id: string): void {
+    if (this.read()?.id === id) return;
+    const now = this.clock.now();
+    this.storage.set(KEY, JSON.stringify({ id, start: now, last: now }));
+  }
+
   reset(): void {
     this.storage.remove(KEY);
   }

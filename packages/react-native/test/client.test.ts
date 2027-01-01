@@ -59,6 +59,21 @@ describe("react-native client", () => {
     expect(data.has("lc_session")).toBe(true);
   });
 
+  it("starts denied when the device limits tracking, until optIn", async () => {
+    const { as, data } = fakeAsyncStorage();
+    const { cfg, sent } = setup({ asyncStorage: as, consent: { respectDnt: true, dnt: true } });
+    const c = await createClient("k", cfg);
+    c.capture("x");
+    await tick();
+    expect(c.isOptedOut()).toBe(true);
+    expect(sent).toEqual([]);
+    expect(data.size).toBe(0);
+    c.optIn();
+    c.capture("y");
+    await tick();
+    expect(sent.map((e) => e.event)).toContain("y");
+  });
+
   it("writes nothing to storage before consent in opt_in mode", async () => {
     const { as, data } = fakeAsyncStorage();
     const { cfg, sent } = setup({ asyncStorage: as, consent: { mode: "opt_in" } });
@@ -109,7 +124,7 @@ describe("react-native client", () => {
     await tick();
     const names = sent.map((e) => e.event);
     expect(names).toContain("$app_backgrounded");
-    expect(names.filter((n) => n === "$app_opened").length).toBe(2);
+    expect(sent.filter((e) => e.event === "$app_opened").map((e) => e.properties.from_background)).toEqual([false, true]);
   });
 
   it("appLifecycle ignores repeated states", () => {

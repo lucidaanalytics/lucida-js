@@ -10,6 +10,7 @@ final class Core {
     /// Consent-gated store for everything except the queue (which only ever sees consented events).
     let gated: GatedStore
     private let props: SuperProps
+    private let relayGate: RelayGate
     private let groupState: Groups
     private let clock: LucidaClock
     private let config: LucidaConfig
@@ -32,6 +33,7 @@ final class Core {
         consent = Consent(mode: config.consentMode, queueBeforeConsent: config.queueBeforeConsent, store: config.store)
         let c = consent
         gated = GatedStore(config.store) { c.analytics }
+        relayGate = RelayGate(store: config.store, clock: config.clock)
         identity = Identity(store: gated, clock: clock, newId: config.anonymousIdProvider, bootstrap: config.bootstrap, reuseAnonymousId: config.reuseAnonymousId)
         session = SessionManager(store: gated, clock: clock, idle: config.sessionIdleTimeout, maxAge: config.sessionMaxAge)
         person = PersonMode(store: gated, mode: config.personProfiles)
@@ -115,6 +117,19 @@ final class Core {
         return e
     }
 
+    /// Events from the watch relay. The phone adds what it owns; session and person stay as the watch recorded them,
+    /// and the phone's session is not touched (a late delivery must not extend it).
+    func relay(_ event: WireEvent) {
+        guard consent.analytics, relayGate.allows(event, distinctId: identity.distinctId) else { return }
+        var e = event
+        e.properties = props.all.merging(e.properties) { _, new in new }
+        e.properties["$device_id"] = .string(deviceId)
+        if person.personless(e.event) { e.properties["$process_person_profile"] = .bool(false) }
+        if config.disableGeoip { e.properties["$geoip_disable"] = .bool(true) }
+        e.groups = groupState.all
+        if let out = hooks.run(e) { queue.enqueue(out) }
+    }
+
     func identify(_ id: String, set: Props? = nil, setOnce: Props? = nil) {
         guard !person.blocksPersonWrites else { return debugLog("personProfiles=never: identify ignored") }
         let r = identity.identify(id)
@@ -148,6 +163,7 @@ final class Core {
     func reset(resetDeviceId: Bool = false) {
         if resetDeviceId { gated.remove(Self.deviceKey) }
         person.reset()
+        relayGate.retire([identity.distinctId, identity.anonymousId], granted: consent.analytics)
         identity.reset(); props.clear(); groupState.clear(); session.reset()
         emit(.reset)
     }
@@ -168,6 +184,7 @@ final class Core {
         let will = analytics ?? was
         if was && !will { capture("$opt_out"); Task { await queue.flush() } }
         consent.set(analytics: analytics, replay: replay, marketing: marketing)
+        if was != will { relayGate.consentChanged(granted: will) }
         if !was && will {
             gated.flushBuffered()
             for e in pre { queue.enqueue(e) }

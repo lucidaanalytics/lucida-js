@@ -142,6 +142,22 @@ describe("bootstrap", () => {
   });
 });
 
+describe("native webview handshake", () => {
+  afterEach(() => void delete (window as { __LUCIDA_NATIVE__?: unknown }).__LUCIDA_NATIVE__);
+
+  it("adopts the native ids at start and again on lucida:native", () => {
+    const w = window as { __LUCIDA_NATIVE__?: unknown };
+    w.__LUCIDA_NATIVE__ = { distinctId: "native-1", sessionId: "sess-native" };
+    const { client } = start(base);
+    live = client;
+    expect(client.distinctId).toBe("native-1");
+    expect(client.getSessionId()).toBe("sess-native");
+    w.__LUCIDA_NATIVE__ = { distinctId: "acct", identified: true };
+    window.dispatchEvent(new Event("lucida:native"));
+    expect(client.distinctId).toBe("acct");
+  });
+});
+
 describe("tracing headers", () => {
   it("matches exact hosts and leading-dot suffixes", () => {
     expect(hostListed("https://api.example.com/x", ["api.example.com"])).toBe(true);

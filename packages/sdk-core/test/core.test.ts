@@ -235,3 +235,14 @@ describe("onCaptured", () => {
     expect(seen).toEqual(["x"]);
   });
 });
+
+describe("native shell identity", () => {
+  it("drops the previous user's super properties when the shell signs out", () => {
+    const { core } = make();
+    core.adopt({ distinctId: "acct", identified: true });
+    core.register({ plan: "pro" });
+    core.adopt({ distinctId: "anon-2" });
+    expect(core.distinctId).toBe("anon-2");
+    expect(core.capture("after")?.properties.plan).toBeUndefined();
+  });
+});

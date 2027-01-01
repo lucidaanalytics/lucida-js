@@ -16,6 +16,25 @@ UI components moved to `@lucida-analytics/react-native/ui` (`LucidaGuides`, `Gui
 Expo Router: `import { useExpoRouterScreens } from "@lucida-analytics/react-native/expo-router"; useExpoRouterScreens(client);` sends one `$screen`
 per route template (`/profile/[id]`, never real param values).
 
+## Apple TV and Android TV
+
+Works with `react-native-tvos` installed as `react-native` (peer range covers `0.88.2-0`; other tvOS prereleases may print a peer warning).
+Pass `tv: Platform.isTV, platform: Platform.OS` (`@lucida-analytics/expo` does this itself). Consent (`opt_in`), flags and `beforeSend` behave as on phones.
+
+- **Apple TV storage** is not guaranteed: the system may purge it. The queue is capped at 100 events and loss is tolerated; after a purge the
+  device gets a new anonymous id and consent returns to its default. With `opt_in` that means asking again; with `opt_out`, keep the
+  user's choice in your own account data and call `optOut()` at start.
+- **Apple TV native code:** none. No replay, `nativeQueueCipher` (do not call it there: it throws) or install attribution. Android TV has all three.
+- **Autocapture:** there is no touch, so spread `tvHandlers` on each focusable:
+
+```tsx
+<Pressable {...tvHandlers(client.autocapture, { name: "Tile", label: "Play" }, { onPress: play })} />
+```
+
+Select sends `$autocapture` with `$event_type: "touch"`; focus that rests 500 ms sends `$event_type: "focus"`. Needs `autocapture: { enabled: true }`.
+
+**Tests:** pass `transport: memoryTransport()` and a stub `fetch`, then check `sink.events` (for example, empty before `optIn()`).
+
 ## Storage (`AsyncStorageLike`)
 
 `asyncStorage` takes any object with `multiGet(keys): Promise<[key, string | null][]>`, `setItem(key, value): Promise<void>`,
@@ -87,6 +106,9 @@ event with `$install_store` only. Disable with `installAttribution: false`. The 
   polls `GET /v1/interventions` every 15 s while a listener is set, after analytics consent. See `docs/guides/interventions.md`.
 - Queue/network: `flushAt`, `flushIntervalMs`, `maxQueueSize`, `maxBatchSize`, `maxRetries`, `retryDelayMs`, `requestTimeoutMs`,
   `dataMode: "wifi"` + `network: { isWifi() }` (inject NetInfo), `sessionIdleMs` / `sessionMaxMs`, `disableGeoip`, `disabled`, `client.debug(true)`.
+- Limit tracking: `consent: { respectDnt: true, dnt }`, where `dnt` is what the OS says (for example a denied answer from
+  `expo-tracking-transparency`; the SDK reads no OS setting and uses no advertising id). With `dnt: true` an `opt_out` app starts
+  denied; a stored `optIn()` / `optOut()` wins. No SDK event carries an IP field.
 - Consent log: `optIn()` / `optOut()` write `$consent_updated { categories, source: "app", version }` like the browser SDK (version from
   `consent.policyVersion`, default "1"); a decliner sends it only with `consent: { logBeacon: true }`, as one anonymous `/v1/batch` event (no id, no storage).
 - Person helpers: `setPersonProperties`, `capture(event, props, { set, setOnce })`, `getAnonymousId`, `reuseAnonymousId`, `isOptedOut`, `openURL(url, referrer)` (`$deep_link_opened`).
@@ -188,6 +210,57 @@ to the view and follows it on scroll and relayout; a hotspot is a pulsing dot th
 appear within `wait_ms` (default 3 s, max 15 s) the SDK sends `$guide_target_missing {step_id, selector}` and shows the step
 unanchored; a view gone for 2 s closes the step. The resolved `appearance` tokens (background, text, accent, radius,
 font) apply, with `appearance.dark.tokens` when `theme_mode` is dark, or auto and the device is dark.
+
+On TV the buttons are focusable and the primary one (`Next` / `Done`) takes the preferred focus, so a remote can answer a
+step. The remote's back button closes a modal step.
+
+## Apple Watch and Wear OS events
+
+The watch app is native ([`LucidaWatch`](https://github.com/lucidaanalytics/lucida-ios#apple-watch), [`lucida-wear`](https://github.com/lucidaanalytics/lucida-android#wear-os));
+it relays to the phone, and this SDK receives. Pass the native module and there is nothing else to call:
+
+```ts
+import { NativeModules } from "react-native";
+
+const client = await createClient("lc_pk_...", { asyncStorage: AsyncStorage, watch: NativeModules.LucidaWatch });
+```
+
+- Events that arrive before JavaScript starts are kept on the phone (newest 200) and relayed when the client is created.
+- Consent and distinct_id are pushed to the watch at start and after `optIn`, `optOut`, `identify` and `reset`.
+- A relayed event keeps the watch's `uuid`, timestamp, distinct_id and session, and gets the phone's super properties and
+  groups; `beforeSend` and `personProfiles` apply.
+- It is dropped without analytics consent, when it happened while consent was revoked (even if granted again since), or
+  when `reset()` has retired its distinct_id. Use `asyncStorage`, so this is remembered across launches.
+
+**iOS.** Nothing to add. The module takes the `WCSession` delegate once you pass `watch`. If your app already has a
+delegate (for example through `react-native-watch-connectivity`), do not pass `watch`; forward instead:
+
+```ts
+import { updateApplicationContext, watchEvents } from "react-native-watch-connectivity";
+
+const push = () => void updateApplicationContext(client.watchContext());
+push(); // call again after optIn, optOut, identify and reset
+watchEvents.on("user-info", (info) => client.relayWatchEvent(info));
+```
+
+**Wear OS.** The app adds Google's `play-services-wearable` (its SDK licence, so not bundled) and declares the listener.
+The watch app needs the same `applicationId` and signing key as the phone app. With Expo, the config plugin does both:
+
+```json
+{ "expo": { "plugins": [["@lucida-analytics/react-native", { "wearOs": true }]] } }
+```
+
+Without Expo, in `android/app/build.gradle` add `implementation "com.google.android.gms:play-services-wearable:18.2.0"`, and in
+the manifest, inside `<application>`:
+
+```xml
+<service android:name="com.lucida.reactnative.LucidaWatchListenerService" android:exported="true">
+  <intent-filter>
+    <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+    <data android:scheme="wear" android:host="*" android:pathPrefix="/lucida/event/" />
+  </intent-filter>
+</service>
+```
 
 ## Out of scope
 

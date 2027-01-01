@@ -5,6 +5,8 @@ Lucida for Expo apps: analytics, feature flags, guides and session replay. It is
 - **Expo Go:** analytics, identify, flags and guides work. Session replay and install attribution need native code, so they are off (with one warning if you turn replay on).
 - **Development and release builds** (`npx expo run:ios`, EAS Build): everything, including replay.
 
+**Apple TV and Android TV** (`react-native-tvos` as `react-native`): supported; see the TV section of the `@lucida-analytics/react-native` README.
+
 ## Install
 
 ```sh

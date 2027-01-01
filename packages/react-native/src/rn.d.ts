@@ -6,7 +6,7 @@ declare module "react-native" {
   export const Text: ComponentType<Props>;
   export const View: ComponentType<Props>;
   export const Pressable: ComponentType<Props>;
-  export const Platform: { OS: string };
+  export const Platform: { OS: string; isTV?: boolean };
   export const Linking: { openURL(url: string): Promise<unknown> };
   export const Dimensions: { get(dim: "window" | "screen"): { width: number; height: number } };
   export function useColorScheme(): "light" | "dark" | null | undefined;

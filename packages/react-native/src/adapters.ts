@@ -12,7 +12,7 @@ export interface AsyncStorageLike {
 /** Keys the SDK persists; hydrated up front because the core's Storage port is synchronous. */
 export const PERSISTED_KEYS = [
   "lc_identity", "lc_session", "lc_props", "lc_groups", "lc_consent", "lc_flags", "lc_offline",
-  "lc_app_version", "lc_guide_seen", "lc_person_identified",
+  "lc_app_version", "lc_guide_seen", "lc_person_identified", "lc_watch_gate",
 ] as const;
 
 /** Memory cache hydrated from AsyncStorage with write-behind. Await `ready` before use. */
@@ -48,6 +48,18 @@ export function asyncStorageAdapter(as: AsyncStorageLike): { storage: Storage; r
 export function memoryStorage(): Storage {
   const m = new Map<string, string>();
   return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v), remove: (k) => void m.delete(k) };
+}
+
+/** Test sink: pass as `transport` and read `events`; nothing leaves the process. */
+export function memoryTransport(): Transport & { readonly events: Array<{ event: string; properties: Record<string, unknown> }> } {
+  const events: Array<{ event: string; properties: Record<string, unknown> }> = [];
+  return {
+    events,
+    async send(_url, body) {
+      events.push(...(JSON.parse(body) as { batch: typeof events }).batch);
+      return { status: 200 };
+    },
+  };
 }
 
 /** fetch-based transport. No gzip: React Native has no CompressionStream; batches are small. */

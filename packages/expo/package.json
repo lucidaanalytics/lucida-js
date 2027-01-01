@@ -1,6 +1,6 @@
 {
   "name": "@lucida-analytics/expo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -58,7 +58,7 @@
   },
   "peerDependencies": {
     "react": ">=18",
-    "react-native": ">=0.73",
+    "react-native": ">=0.73 || >=0.88.2-0",
     "expo": ">=50",
     "expo-constants": ">=15",
     "expo-application": ">=5",
@@ -71,7 +71,7 @@
     }
   },
   "dependencies": {
-    "@lucida-analytics/react-native": "^0.2.4"
+    "@lucida-analytics/react-native": "^0.2.6"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

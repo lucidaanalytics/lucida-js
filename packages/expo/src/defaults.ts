@@ -8,7 +8,7 @@ export type LucidaNative = NativeReplayModule & {
 export interface ExpoDeps {
   storage: () => AsyncStorageLike;
   appState: AppStateLike;
-  platform: { OS: string; Version: string | number };
+  platform: { OS: string; Version: string | number; isTV?: boolean };
   /** expo-constants: app.json `version`, and whether this runs inside Expo Go (`storeClient`). */
   constants: { expoConfig?: { version?: string } | null; executionEnvironment?: string };
   /** expo-application; inside Expo Go these are Expo Go's own, so they are ignored there. */
@@ -29,6 +29,7 @@ export function expoConfig(deps: ExpoDeps, opts: ExpoOptions = {}): NativeConfig
   const cfg: NativeConfig = {
     appState: deps.appState,
     platform: deps.platform.OS,
+    ...(deps.platform.isTV ? { tv: true } : {}),
     osVersion: String(deps.platform.Version),
     ...(version ? { appVersion: version } : {}),
     ...(expoGo || !deps.application.nativeBuildVersion ? {} : { appBuild: deps.application.nativeBuildVersion }),
@@ -37,7 +38,8 @@ export function expoConfig(deps: ExpoDeps, opts: ExpoOptions = {}): NativeConfig
   };
   if (!cfg.asyncStorage) cfg.asyncStorage = deps.storage();
   if (replay?.enabled) {
-    if (native) cfg.replay = { ...replay, module: native };
+    if (deps.platform.isTV && deps.platform.OS === "ios") (deps.warn ?? console.warn)("[lucida] session replay is not available on Apple TV.");
+    else if (native) cfg.replay = { ...replay, module: native };
     else (deps.warn ?? console.warn)("[lucida] session replay needs a development build (npx expo run:ios / run:android); it is off in Expo Go. Analytics and flags work.");
   }
   return cfg;

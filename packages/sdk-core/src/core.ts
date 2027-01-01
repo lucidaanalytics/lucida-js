@@ -15,6 +15,13 @@ export interface Enrichment {
   $set_once?: Props;
 }
 
+/** Ids of a native shell that hosts this page (webview handshake). */
+export interface NativeIdentity {
+  distinctId: string;
+  identified?: boolean;
+  sessionId?: string;
+}
+
 export interface CoreConfig {
   apiKey: string;
   apiHost: string;
@@ -308,6 +315,16 @@ export class Core {
     if (granted || anon) this.queue.enqueue(e);
     else if (this.pre.length < (this.c.queue?.maxQueueSize ?? 1000)) this.pre.push(e);
     return e;
+  }
+
+  /** Take over a native shell's identity and session; unlike a bootstrap, it wins over what this page stored. */
+  adopt(n: NativeIdentity): void {
+    if (this.c.cookieless) return;
+    // the shell signed out: the last user's super properties, groups and flags must not carry over
+    if (!n.identified && this.identity.isIdentified && n.distinctId !== this.identity.distinctId) this.reset();
+    const changed = this.identity.adopt(n.distinctId, !!n.identified);
+    if (n.sessionId) this.session.adopt(n.sessionId);
+    if (changed) this.emit("identify");
   }
 
   identify(id: string, $set?: Props, $set_once?: Props): void {

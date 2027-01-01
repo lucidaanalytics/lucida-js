@@ -47,6 +47,7 @@ class Core(val cfg: CoreConfig) {
     private val props = SuperProps(gated)
     private val groupState = Groups(gated)
     private val person = PersonMode(gated, cfg.personProfiles)
+    private val relayGate = RelayGate(cfg.store, clock)
     val host = cfg.apiHost.trimEnd('/')
     @Volatile var debug = cfg.debug
 
@@ -59,6 +60,38 @@ class Core(val cfg: CoreConfig) {
     private val hooks = HookChain(cfg.beforeSend) { debugLog(it) }
     private val held = ArrayList<Obj>()
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<(Obj) -> Unit>()
+
+    private val stateListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /** Called after consent, identify and reset (the watch relay pushes [watchContext] again). */
+    fun onStateChange(fn: () -> Unit) {
+        stateListeners.add(fn)
+    }
+
+    private fun stateChanged() = stateListeners.forEach { it() }
+
+    /** What a paired watch inherits: the analytics decision and, only while granted, the distinct id. */
+    fun watchContext(): Obj = if (consent.has("analytics")) mapOf("analytics" to true, "distinct_id" to distinctId) else mapOf("analytics" to false)
+
+    /**
+     * An event captured on a paired watch: keeps its uuid, time, id and session (the phone's session is not touched, a late
+     * delivery must not extend it). Dropped without analytics consent; false also for anything that is not a wire event.
+     */
+    @Synchronized
+    fun relay(json: String): Boolean {
+        if (cfg.disabled || !consent.has("analytics")) return false
+        val e = LinkedHashMap(runCatching { Json.decodeObj(json) }.getOrNull() ?: return false)
+        if (listOf("uuid", "event", "distinct_id", "timestamp").any { (e[it] as? String).isNullOrEmpty() }) return false
+        e["properties"] = LinkedHashMap(props.all() + (asObj(e["properties"]) ?: emptyMap())).also {
+            it["\$device_id"] = deviceId
+            if (person.personless(e["event"] as String)) it["\$process_person_profile"] = false
+            if (cfg.disableGeoip) it["\$geoip_disable"] = true
+        }
+        groupState.all()?.let { e["\$groups"] = it }
+        if (!relayGate.allows(e["distinct_id"] as String, e["timestamp"] as String, distinctId)) return false
+        queue.enqueue(hooks.run(e) ?: return false)
+        return true
+    }
 
     val tracing = TracingHeaders(cfg.tracingHeaders, cfg.apiHost, { consent.has("analytics") }) { distinctId to session.touch() }
 
@@ -133,6 +166,7 @@ class Core(val cfg: CoreConfig) {
         if (person.blocksPersonWrites) return debugLog("personProfiles=never: identify ignored")
         val r = identity.identify(id)
         if (r != null || set != null || setOnce != null) capture("\$identify", r ?: emptyMap(), set, setOnce)
+        stateChanged()
     }
 
     /** Link [alias] to the current (or given) distinct id. */
@@ -149,11 +183,13 @@ class Core(val cfg: CoreConfig) {
 
     fun reset(resetDeviceId: Boolean = false) {
         if (resetDeviceId) gated.remove(DEVICE_KEY)
+        relayGate.retire(listOf(distinctId, anonymousId), consent.has("analytics"))
         identity.reset()
         props.clear()
         groupState.clear()
         session.reset()
         person.reset()
+        stateChanged()
     }
 
     fun register(p: Obj) = props.register(p)
@@ -187,6 +223,7 @@ class Core(val cfg: CoreConfig) {
             queue.drainThenClear()
         }
         consent.set(update)
+        if (was != will) relayGate.consentChanged(will)
         if (!was && will) {
             gated.flushBuffered()
             held.toList().forEach(queue::enqueue)
@@ -197,6 +234,7 @@ class Core(val cfg: CoreConfig) {
             held.clear()
             gated.discardBuffered()
         }
+        stateChanged()
     }
 
     fun optIn() = setConsent(mapOf("analytics" to true, "replay" to true, "marketing" to true))

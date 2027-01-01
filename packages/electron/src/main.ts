@@ -202,9 +202,9 @@ export function createClient(apiKey: string, config: ElectronConfig): ElectronCl
 function lifecycle(client: ElectronClient, core: Core, e: ElectronMainLike, version: string): void {
   const prev = core.storage.get(VERSION_KEY);
   if (prev === null) client.capture("$app_installed", { $app_version: version });
-  else if (prev !== version) client.capture("$app_updated", { $app_version: version, $previous_version: prev });
+  else if (prev !== version) client.capture("$app_updated", { $app_version: version, $previous_app_version: prev });
   core.storage.set(VERSION_KEY, version);
-  client.capture("$app_opened", { $from_background: false });
+  client.capture("$app_opened", { from_background: false });
   let background = false;
   e.app.on("browser-window-blur", () => {
     // Focus moving between two of the app's windows blurs one before focusing the other: decide on the next tick.
@@ -218,6 +218,6 @@ function lifecycle(client: ElectronClient, core: Core, e: ElectronMainLike, vers
   e.app.on("browser-window-focus", () => {
     if (!background) return;
     background = false;
-    client.capture("$app_opened", { $from_background: true });
+    client.capture("$app_opened", { from_background: true });
   });
 }

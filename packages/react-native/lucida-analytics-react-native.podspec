@@ -8,11 +8,12 @@ Pod::Spec.new do |s|
   s.license      = pkg['license']
   s.homepage     = pkg['homepage']
   s.authors      = 'Lucida'
-  s.platforms    = { :ios => '15.0' } # the bundled Lucida iOS SDK needs 15
+  s.platforms    = { :ios => '15.0', :tvos => '15.1' } # the bundled Lucida iOS SDK needs 15
   s.source       = { :git => 'https://github.com/lucidaanalytics/lucida-js.git', :tag => "v#{s.version}" }
-  s.source_files = 'ios/*.{h,m,mm,swift}', 'ios/vendor/Lucida/**/*.swift' # the Lucida iOS SDK is bundled at pack time (scripts/vendor-native.mjs)
-  s.frameworks = 'Network', 'Security', 'WebKit', 'MapKit', 'SwiftUI'
-  s.weak_frameworks = 'AdServices'
+  # No sources on tvOS: NativeModules.LucidaReplay is absent there (no replay, queue cipher or install attribution).
+  s.ios.source_files = 'ios/*.{h,m,mm,swift}', 'ios/vendor/Lucida/**/*.swift' # the Lucida iOS SDK is bundled at pack time (scripts/vendor-native.mjs)
+  s.ios.frameworks = 'Network', 'Security', 'WebKit', 'MapKit', 'SwiftUI', 'WatchConnectivity'
+  s.ios.weak_frameworks = 'AdServices'
   s.swift_version = '5.9'
   s.dependency 'React-Core'
 end

@@ -32,8 +32,8 @@ lucida.capture("export_finished", { format: "pdf" });
   consent (`consent: { mode: "opt_in" }` keeps everything in memory until `optIn()`).
 - Events are sent with the `@lucida-analytics/node` transport (gzip, timeout, retry with backoff).
 - Lifecycle events (`lifecycleEvents: false` turns them off): `$app_installed` on the first run, `$app_updated` with
-  `$previous_version` when the version changed, `$app_opened` at start and when a window gets focus back
-  (`$from_background: true`), `$app_backgrounded` when no app window has focus (the queue is flushed then and on quit).
+  `$previous_app_version` when the version changed, `$app_opened` at start and when a window gets focus back
+  (`from_background: true`), `$app_backgrounded` when no app window has focus (the queue is flushed then and on quit).
 - Every event carries `$app_version`, `$app_name`, `$os`, `$os_version`, `$electron_version` and `$locale`.
 
 ## Preload

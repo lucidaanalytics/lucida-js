@@ -116,6 +116,10 @@ export interface NativeClient {
   captureSensitive(field: string, value: string): boolean;
   /** In-app guides; inert unless `guides.enabled` and a `<LucidaGuides />` is mounted. */
   readonly guides: GuidesService;
+  /** Queue an event relayed from a paired watch (`LucidaWatch`, lucida-wear). False when dropped. */
+  relayWatchEvent(message: import("./watch.js").WatchMessage): boolean;
+  /** Consent + distinct_id for the watch; with `config.watch` it is pushed by itself, else send it through your own bridge. */
+  watchContext(): ReturnType<typeof import("./watch.js").watchContext>;
   flush(): Promise<void>;
   shutdown(): Promise<void>;
 }
@@ -132,11 +136,19 @@ export interface NativeConfig {
   appBuild?: string;
   /** Send install attribution on the first-open `$app_installed` (default true); needs `installInfo`. */
   installAttribution?: boolean;
+  /** Pass `NativeModules.LucidaWatch` to receive Apple Watch / Wear OS events and share consent + distinct_id. */
+  watch?: import("./watch.js").NativeWatchModule;
   /** Native source: `() => NativeModules.LucidaReplay.installInfo()`. Omitted: `$app_installed` is sent immediately without attribution. */
   installInfo?: () => Promise<import("./install.js").InstallInfo | null>;
   platform?: string;
+  /** Pass `Platform.isTV`. With `platform: "ios"` (Apple TV) the queue is capped at 100 events and replay is off. */
+  tv?: boolean;
   osVersion?: string;
-  consent?: { mode?: "opt_in" | "opt_out"; queueBeforeConsent?: boolean; storageKey?: string; policyVersion?: string; logBeacon?: boolean };
+  /**
+   * `respectDnt: true` with `dnt` = what the OS says about limiting tracking (the SDK reads no OS setting itself): a device that
+   * limits starts denied, as GPC does on the web. A stored `optIn()` / `optOut()` wins.
+   */
+  consent?: { mode?: "opt_in" | "opt_out"; queueBeforeConsent?: boolean; storageKey?: string; policyVersion?: string; logBeacon?: boolean; respectDnt?: boolean; dnt?: boolean };
   flushAt?: number;
   flushIntervalMs?: number;
   maxQueueSize?: number;

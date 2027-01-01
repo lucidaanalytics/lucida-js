@@ -1,5 +1,6 @@
 export { createClient, LIB, LIB_VERSION } from "./client.js";
-export { asyncStorageAdapter, fetchTransport, splitBatches, withTimeout, encryptedStorage, appLifecycle, memoryStorage, PERSISTED_KEYS } from "./adapters.js";
+export type { NativeWatchModule, WatchMessage } from "./watch.js";
+export { asyncStorageAdapter, fetchTransport, splitBatches, withTimeout, encryptedStorage, appLifecycle, memoryStorage, memoryTransport, PERSISTED_KEYS } from "./adapters.js";
 export type { AsyncStorageLike, AppStateLike, AppStateStatus, QueueCipher } from "./adapters.js";
 export { nativeQueueCipher } from "./native-cipher.js";
 export type { NativeCipherModule } from "./native-cipher.js";
@@ -9,7 +10,7 @@ export { screenTracker } from "./navigation.js";
 export { expoRouterScreens } from "./expo-router-screens.js";
 export type { NavigationRefLike } from "./navigation.js";
 export { sampleHook, runHooks, PersonMode } from "./policy.js";
-export { createAutocapture, chainFromFiber, touchHandler } from "./autocapture.js";
+export { createAutocapture, chainFromFiber, touchHandler, tvHandlers, FOCUS_DWELL_MS } from "./autocapture.js";
 export type { Autocapture, AutocaptureConfig, FiberLike, RageTapConfig, TapElement, TouchEventLike } from "./autocapture.js";
 export { tracedFetch, tracingHeaders, withBaggage } from "./host-headers.js";
 export { createReplaySpool } from "./replay-spool.js";

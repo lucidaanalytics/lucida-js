@@ -17,9 +17,10 @@ import { defaultUiHost } from "./ui-host.js";
 import { DebouncedStorage, WebStorageAdapter, createStorage, keySuffix, purgeStored } from "./storage.js";
 import { browserTransport, noopTransport } from "./transport.js";
 import type { BrowserConfig, Client, FlagsService, Host, Module, Persistence, RemoteConfig } from "./types.js";
+import { followNative } from "./native.js";
 
 export const LIB = "lucida-browser";
-export const LIB_VERSION = "0.1.32";
+export const LIB_VERSION = "0.1.33";
 const INTERNAL_KEY = "lc_internal";
 /** Longest wait for the geo consent default (consent.geo) before the local mode applies. */
 const GEO_WAIT_MS = 3000;
@@ -163,6 +164,7 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
 
   const person = installPolicy(core, live, log);
   if (config.bootstrap?.isIdentified) person.markIdentified();
+  const unfollowNative = disabled ? undefined : followNative(core, () => person.markIdentified());
   const noPersons = (what: string): boolean => {
     if (!person.blocksPersonWrites) return false;
     log(`personProfiles=never: ${what} ignored`);
@@ -190,6 +192,7 @@ export function createClient(apiKey: string, pageConfig: BrowserConfig = {}, mod
 
   const unload: Array<() => void> = [];
   const teardowns: Array<() => void> = [cspHint(log, config.nonce)];
+  if (unfollowNative) teardowns.push(unfollowNative);
   // A separate flag store is consent-gated like the core one, and released or dropped with the decision.
   let flagStorage: Storage = core.storage;
   if (config.flagPersistence && !disabled) {

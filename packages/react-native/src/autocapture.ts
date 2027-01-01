@@ -35,14 +35,23 @@ export interface TapElement {
 export interface Autocapture {
   tap(chain: readonly TapElement[], x: number, y: number): void;
   change(chain: readonly TapElement[]): void;
+  /** TV remote "select": `$autocapture` with `$event_type: "touch"`; no rage detection (there are no coordinates). */
+  press(chain: readonly TapElement[]): void;
+  /** TV focus move: `$autocapture` with `$event_type: "focus"`, only once focus rests for `FOCUS_DWELL_MS`. */
+  focus(chain: readonly TapElement[]): void;
   readonly config: AutocaptureConfig;
 }
+
+/** Holding a D-pad direction sweeps focus across many items; only the one it stops on is captured. */
+export const FOCUS_DWELL_MS = 500;
 
 export function createAutocapture(core: Core, config: AutocaptureConfig, now: () => number = Date.now): Autocapture {
   const taps: Array<{ t: number; x: number; y: number }> = [];
   const rc = { enabled: true, minTaps: 3, windowMs: 1000, radius: 30, ...config.rageTap };
 
-  function emit(type: "touch" | "change", chain: readonly TapElement[]): Props | undefined {
+  let dwell: ReturnType<typeof setTimeout> | undefined;
+
+  function emit(type: "touch" | "change" | "focus", chain: readonly TapElement[]): Props | undefined {
     if (!config.enabled || chain.some((e) => e.noCapture)) return undefined;
     const ignore = new Set(config.ignoreLabels ?? []);
     const allow = new Set(config.propsAllowList ?? []);
@@ -76,6 +85,35 @@ export function createAutocapture(core: Core, config: AutocaptureConfig, now: ()
     },
     change(chain) {
       emit("change", chain);
+    },
+    press(chain) {
+      clearTimeout(dwell);
+      emit("touch", chain);
+    },
+    focus(chain) {
+      clearTimeout(dwell);
+      dwell = setTimeout(() => emit("focus", chain), FOCUS_DWELL_MS);
+    },
+  };
+}
+
+/**
+ * Autocapture for a TV focusable: `<Pressable {...tvHandlers(client.autocapture, { name: "Tile", label: "Play" }, { onPress })}>`.
+ * Your own handlers still run.
+ */
+export function tvHandlers<E = unknown>(
+  ac: Autocapture,
+  element: TapElement,
+  own: { onPress?: ((e: E) => void) | undefined; onFocus?: ((e: E) => void) | undefined } = {},
+): { onPress(e: E): void; onFocus(e: E): void } {
+  return {
+    onPress(e) {
+      ac.press([element]);
+      own.onPress?.(e);
+    },
+    onFocus(e) {
+      ac.focus([element]);
+      own.onFocus?.(e);
     },
   };
 }

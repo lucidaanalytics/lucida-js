@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- `$app_opened` now carries `from_background` (`false` at launch, `true` on return), as on the other SDKs.
+- Relayed watch events carry `$consent`, like events captured on the phone.
+- The native watch queue deletes events only after JavaScript has relayed and flushed them (`NativeModules.LucidaWatch.ackWatchEvents`), so a crash does not lose them. Rebuild the native app.
+
+## 0.2.6
+
+- Apple TV and Android TV with `react-native-tvos` (the peer range accepts `0.88.2-0`). New `tv` option (pass `Platform.isTV`): on Apple TV the queue is capped at 100 events and replay is off; the iOS pod installs on tvOS targets without native code.
+- TV autocapture: `tvHandlers(client.autocapture, element, handlers)` captures select and resting focus.
+- `consent.respectDnt` / `consent.dnt`: start denied when the OS says to limit tracking.
+- TV: in-app guide buttons are focusable, show a focus ring, and the primary one takes `hasTVPreferredFocus`.
+- `memoryTransport()`: an in-memory sink for tests.
+- Watch relay: pass `watch: NativeModules.LucidaWatch` to receive events from a paired Apple Watch or Wear OS app and share consent + distinct_id with it; events that arrive before JavaScript starts are kept. Relayed events get the phone's super properties, and are dropped when they happened while consent was revoked or under an id `reset()` retired. Wear OS: the app adds `play-services-wearable` and the listener service (Expo plugin option `wearOs`). `client.relayWatchEvent` / `client.watchContext()` remain for your own bridge.
+- Fixed: `expoFileSystemStorage()` persisted nothing on Expo SDK 54+, where the old `expo-file-system` functions throw; it now uses `File` / `Directory` there, and the cache directory on Apple TV.
+
 ## 0.2.5
 
 - Depends on the workspace `@lucida-analytics/sdk-core` (published as 0.1.5, which has `startSession` / `endSession`); 0.2.4's range resolved 0.1.4, which lacks them.

@@ -24,7 +24,7 @@ describe("main client", () => {
     const names = r.events().map((e) => e.event);
     expect(names.slice(0, 2)).toEqual(["$app_installed", "$app_opened"]);
     const upd = r.events().find((e) => e.event === "$app_updated")!;
-    expect(upd.properties).toMatchObject({ $previous_version: "1.2.0", $app_version: "1.3.0", $app_name: "Notes", $lib: "lucida-electron" });
+    expect(upd.properties).toMatchObject({ $previous_app_version: "1.2.0", $app_version: "1.3.0", $app_name: "Notes", $lib: "lucida-electron" });
   });
 
   it("writes nothing to disk before opt-in consent", async () => {
@@ -45,7 +45,7 @@ describe("main client", () => {
     f.fire("browser-window-focus");
     await c.flush();
     const ev = r.events().filter((e) => e.event === "$app_backgrounded" || e.event === "$app_opened");
-    expect(ev.map((e) => [e.event, e.properties.$from_background])).toEqual([["$app_opened", false], ["$app_backgrounded", undefined], ["$app_opened", true]]);
+    expect(ev.map((e) => [e.event, e.properties.from_background])).toEqual([["$app_opened", false], ["$app_backgrounded", undefined], ["$app_opened", true]]);
   });
 
   it("serves only registered windows on allowed URLs and strips $lc_* from renderer props", async () => {

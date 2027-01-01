@@ -4,16 +4,17 @@ import { appLifecycle, asyncStorageAdapter, encryptedStorage, fetchTransport, me
 import { applyConsent } from "./consent-log.js";
 import { createAutocapture } from "./autocapture.js";
 import { resolveInstallProps } from "./install.js";
-import { installPolicy } from "./policy.js";
+import { applyPolicy, installPolicy } from "./policy.js";
 import { tracedFetch, tracingHeaders } from "./host-headers.js";
 import { createFlags } from "./flags.js";
 import type { FlagsService } from "./flags.js";
 import { createGuides } from "./guides.js";
 import { createReplay } from "./replay.js";
+import { attachWatch, relayWatchEvent, watchContext, watchGate } from "./watch.js";
 import type { NativeClient, NativeConfig } from "./types.js";
 
 export const LIB = "lucida-react-native";
-export const LIB_VERSION = "0.2.1";
+export const LIB_VERSION = "0.2.6";
 const DEFAULT_HOST = "https://capture.lucidace.com";
 const VERSION_KEY = "lc_app_version";
 
@@ -31,6 +32,9 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
   const log = (...a: unknown[]): void => {
     if (debugOn) console.debug("[lucida]", ...a);
   };
+  // Apple TV has no guaranteed storage: keep the backlog small (about 100 events) and no replay (no native module there).
+  const tvos = !!config.tv && config.platform === "ios";
+  const maxQueueSize = config.maxQueueSize ?? (tvos ? 100 : undefined);
   let storage = memoryStorage();
   if (config.asyncStorage && !config.disabled) {
     const a = asyncStorageAdapter(config.asyncStorage);
@@ -45,7 +49,7 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
   if (config.maxBatchSize) transport = splitBatches(transport, config.maxBatchSize);
   if (config.transport && config.requestTimeoutMs) transport = withTimeout(transport, config.requestTimeoutMs);
   let offline: ReturnType<typeof offlineTransport> | undefined;
-  if (!config.transport && config.asyncStorage) transport = offline = offlineTransport(transport, storage);
+  if (!config.transport && config.asyncStorage) transport = offline = offlineTransport(transport, storage, tvos ? { maxBatches: 5, maxBytes: 200_000 } : {});
 
   let flagsRef: FlagsService | undefined; // read at capture time
   const core = new Core({
@@ -63,7 +67,7 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     queue: {
       ...(config.flushAt ? { flushAt: config.flushAt } : {}),
       ...(config.flushIntervalMs ? { flushIntervalMs: config.flushIntervalMs } : {}),
-      ...(config.maxQueueSize ? { maxQueueSize: config.maxQueueSize } : {}),
+      ...(maxQueueSize ? { maxQueueSize } : {}),
       ...(config.maxRetries !== undefined ? { maxRetries: config.maxRetries } : {}),
       ...(config.retryDelayMs ? { backoff: { baseMs: config.retryDelayMs } } : {}),
     },
@@ -79,6 +83,7 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     log,
   });
 
+  const gate = watchGate(core, storage);
   if (boot?.isIdentified && boot.distinctId === core.distinctId) core.identity.identify(boot.distinctId);
   const person = installPolicy(core, {
     beforeSend: config.beforeSend,
@@ -150,7 +155,7 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     });
   }
 
-  const replay = config.replay?.enabled && !config.disabled ? createReplay({ core, storage, log, fetch: fetchImpl, apiHost, apiKey, config: config.replay, isFlagOn: (k) => { const v = flags.all()[k]; return v !== undefined && v !== false; }, flagValue: (k) => flags.all()[k] }) : undefined;
+  const replay = config.replay?.enabled && !config.disabled && !tvos ? createReplay({ core, storage, log, fetch: fetchImpl, apiHost, apiKey, config: config.replay, isFlagOn: (k) => { const v = flags.all()[k]; return v !== undefined && v !== false; }, flagValue: (k) => flags.all()[k] }) : undefined;
 
   // React Native fetch has no streaming body: the hub falls back to polling GET /v1/interventions.
   const interventions = interventionHub(core, { apiHost, apiKey, fetch: fetchImpl, whenConsented, log, disabled: !!config.disabled });
@@ -195,6 +200,7 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     reset() {
       person.reset();
       replay?.clearSpool();
+      gate.retire([core.distinctId, anonId()]);
       core.reset({ reuseAnonymousId: !!config.reuseAnonymousId });
     },
     startSession: () => void core.startSession(),
@@ -238,6 +244,9 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     },
     captureSensitive: (field, value) => replay?.captureSensitive(field, value) ?? false,
     guides,
+    relayWatchEvent: (m) =>
+      !config.disabled && relayWatchEvent(core, m, gate, (e) => applyPolicy(person, { beforeSend: config.beforeSend, disableGeoip: config.disableGeoip, log }, e)),
+    watchContext: () => watchContext(core.hasConsent("analytics"), core.distinctId),
     flush: () => core.flush(),
     shutdown: async () => {
       stopLifecycle();
@@ -248,7 +257,7 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     },
   };
 
-  const opened = (): void => void core.capture("$app_opened");
+  const opened = (fromBackground: boolean): void => void core.capture("$app_opened", { from_background: fromBackground });
   const prev = core.storage.get(VERSION_KEY);
   if (config.appVersion && prev !== config.appVersion) {
     const base = { $app_version: config.appVersion };
@@ -259,12 +268,13 @@ export async function createClient(apiKey: string, config: NativeConfig = {}): P
     } else core.capture("$app_installed", base);
     core.storage.set(VERSION_KEY, config.appVersion);
   }
-  opened();
+  opened(false);
+  if (config.watch && !config.disabled) attachWatch(core, config.watch, (j) => void client.relayWatchEvent(j), log);
 
   const stopLifecycle = config.appState
     ? appLifecycle(config.appState, {
         onForeground() {
-          opened();
+          opened(true);
           void offline?.drain();
         },
         onBackground() {
