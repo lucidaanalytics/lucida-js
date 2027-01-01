@@ -37,7 +37,9 @@ jobs:
       - name: Pack the package (build + vendor prepack)
         run: |
           pnpm install --no-frozen-lockfile
-          pnpm --filter @lucida-analytics/react-native build
+          pnpm --filter "@lucida-analytics/react-native..." build
+          # sdk-core is a dependency: install this checkout's copy, not npm's (a same-day release is behind the age gate below).
+          pnpm --filter @lucida-analytics/sdk-core pack --pack-destination "$RUNNER_TEMP"
           pnpm --filter @lucida-analytics/react-native pack --pack-destination "$RUNNER_TEMP"
       - name: Fresh Expo app with the package and plugin
         env:
@@ -47,7 +49,7 @@ jobs:
           export npm_config_before="$(node -p 'new Date(Date.now() - 864e5).toISOString()')"
           npx --yes "$CREATE_EXPO_APP" example --template blank-typescript@${{ matrix.expo }} --no-install
           cd example
-          npm install --legacy-peer-deps "$RUNNER_TEMP"/lucida-analytics-react-native-*.tgz
+          npm install --legacy-peer-deps "$RUNNER_TEMP"/lucida-analytics-react-native-*.tgz "$RUNNER_TEMP"/lucida-analytics-sdk-core-*.tgz
           node -e 'const f="app.json",j=require("./"+f),id="com.lucida.cinative";j.expo.plugins=[...(j.expo.plugins||[]),["@lucida-analytics/react-native",{wearOs:true}]];j.expo.android={...j.expo.android,package:id};j.expo.ios={...j.expo.ios,bundleIdentifier:id};require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
           cp "$GITHUB_WORKSPACE/.github/rn-native/App.tsx" App.tsx
           # The public key is baked into the bundle (it is a public key); empty when the secret is absent.
@@ -102,7 +104,9 @@ jobs:
       - name: Pack the package (build + vendor prepack)
         run: |
           pnpm install --no-frozen-lockfile
-          pnpm --filter @lucida-analytics/react-native build
+          pnpm --filter "@lucida-analytics/react-native..." build
+          # sdk-core is a dependency: install this checkout's copy, not npm's (a same-day release is behind the age gate below).
+          pnpm --filter @lucida-analytics/sdk-core pack --pack-destination "$RUNNER_TEMP"
           pnpm --filter @lucida-analytics/react-native pack --pack-destination "$RUNNER_TEMP"
       - name: Fresh Expo app with the package and plugin
         env:
@@ -112,7 +116,7 @@ jobs:
           export npm_config_before="$(node -p 'new Date(Date.now() - 864e5).toISOString()')"
           npx --yes "$CREATE_EXPO_APP" example --template blank-typescript@sdk-52 --no-install
           cd example
-          npm install --legacy-peer-deps "$RUNNER_TEMP"/lucida-analytics-react-native-*.tgz
+          npm install --legacy-peer-deps "$RUNNER_TEMP"/lucida-analytics-react-native-*.tgz "$RUNNER_TEMP"/lucida-analytics-sdk-core-*.tgz
           node -e 'const f="app.json",j=require("./"+f),id="com.lucida.cinative";j.expo.plugins=[...(j.expo.plugins||[]),"@lucida-analytics/react-native"];j.expo.android={...j.expo.android,package:id};j.expo.ios={...j.expo.ios,bundleIdentifier:id};require("fs").writeFileSync(f,JSON.stringify(j,null,2))'
           cp "$GITHUB_WORKSPACE/.github/rn-native/App.tsx" App.tsx
           # The public key is baked into the bundle (it is a public key); empty when the secret is absent.
