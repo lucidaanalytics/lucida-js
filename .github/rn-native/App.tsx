@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NativeModules, Text, View } from "react-native";
+import { NativeModules, Platform, Text, View } from "react-native";
 import { createClient } from "@lucida-analytics/react-native";
 // Written by the workflow before bundling: { "key": "<lc_pk_...>" } or { "key": "" } when the CI secret is absent.
 import ci from "./lucida-ci.json";
@@ -12,12 +12,15 @@ export default function App() {
   const [n, setN] = useState(0);
 
   useEffect(() => {
-    say(NativeModules.LucidaReplay ? "LUCIDA_NATIVE_OK" : "LUCIDA_NATIVE_MISSING");
+    say(NativeModules.LucidaReplay && NativeModules.LucidaWatch ? "LUCIDA_NATIVE_OK" : "LUCIDA_NATIVE_MISSING");
     if (!ci.key) return;
     void (async () => {
       let sid = "";
       const client = await createClient(ci.key, {
         apiHost: "https://capture.lucidace.com",
+        watch: NativeModules.LucidaWatch, // runs the native watch bridge: context push and the event queue
+        platform: Platform.OS,
+        tv: Platform.OS === "android", // the TV code path; on iOS it would turn replay off
         replay: { enabled: true, module: NativeModules.LucidaReplay, snapshotIntervalMs: 1000 },
         beforeSend: [
           (e) => {

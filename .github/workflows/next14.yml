@@ -4,7 +4,6 @@ name: next14
 on:
   push:
     branches: [main]
-    paths: ["packages/next/**", "packages/react/**", "packages/browser/**", "packages/sdk-core/**"]
     tags: ["v*"]
   pull_request:
     paths: ["packages/next/**", "packages/react/**", "packages/browser/**", "packages/sdk-core/**"]

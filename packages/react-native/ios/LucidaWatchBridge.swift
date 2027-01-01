@@ -7,7 +7,7 @@ import Lucida
 
 /// React Native module `NativeModules.LucidaWatch`. Contract: NativeWatchModule in src/watch.ts.
 /// Takes the `WCSession` delegate on the first call from JS, not before: apps that never pass the module keep their own.
-/// Not compiled in this repository's CI (needs the React Native toolchain); `WatchFileQueue` is covered by sdks/ios.
+/// Compiled by the lucida-js mirror's rn-native workflow (needs the React Native toolchain); `WatchFileQueue` is covered by sdks/ios.
 @objc(LucidaWatch)
 final class LucidaWatchBridge: NSObject, WCSessionDelegate {
     @objc static func requiresMainQueueSetup() -> Bool { false }
